@@ -55,5 +55,7 @@ atlas = Image.new("RGB", (AW, 232 + dancer.size[1]), (0, 0, 0))
 atlas.paste(box, (0, 0))
 atlas.paste(filled(dancer), (0, 232))
 atlas.save(os.path.join(OUT, "atlas.png"))
-np.savez(os.path.join(OUT, "dancer.npz"), half=half, mask=m, offset=np.array([0, 232]), atlas=np.array(atlas.size))
+from scipy.ndimage import distance_transform_edt
+edt = distance_transform_edt(m).astype(np.float32)   # exact distance to the outline: the half-width of each part
+np.savez(os.path.join(OUT, "dancer.npz"), half=half, dist=edt, mask=m, offset=np.array([0, 232]), atlas=np.array(atlas.size))
 print("dancer", dancer.size, "max half-thickness px %.1f" % half.max(), "atlas", atlas.size)

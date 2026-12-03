@@ -148,41 +148,156 @@ rim = cylinder("theresia_lid_band", LID_TOP + 0.002, 0.003, Vector((0, 0, H + LI
 pin = cylinder("theresia_pin", 0.0032, PIN, Vector((0, 0, H + LID + PIN / 2)), Matrix.Identity(4), M["iron"], 10)
 TOE = H + LID + PIN
 
-# ---------------------------------------------------------------- the ballerina: the drawing, given depth
+# ---------------------------------------------------------------- the ballerina: a 3D figure traced on the drawing
+# A skeleton traced on the sprite (in its pixels): each limb a tube along it, as thick as the drawing is there, so from
+# the front she still fills the drawing's outline; the head and bun round; the tutu a full disc round her hips. The
+# drawing is projected onto all of it from the front, so she keeps its paint.
 HEIGHT = 0.30                           # toe to raised hand
-half, mask = D["half"], D["mask"]
+dist, mask = D["dist"], D["mask"]
 ox, oy = (int(v) for v in D["offset"])  # where she is in the atlas
 rows, cols = mask.shape
 S = HEIGHT / rows                       # metres per pixel
 toe_row = max(np.nonzero(mask.any(axis=1))[0])
 toe_col = float(np.nonzero(mask[toe_row])[0].mean())
-STEP = 3                                # one vertex every 3 px
-gy, gx = np.arange(0, rows, STEP), np.arange(0, cols, STEP)
-inside = mask[np.ix_(gy, gx)]
-hh = half[np.ix_(gy, gx)]
-bm = bmesh.new()
-uv = bm.loops.layers.uv.new("UVMap")
-front, back = {}, {}
-def vert(table, j, i, sign):
-    if (j, i) not in table:
-        px, py = gx[i], gy[j]
-        h = float(hh[j, i]) * S * sign
-        # seen from the front, +x is on the left: the drawing's x runs the other way
-        table[(j, i)] = bm.verts.new((-(px - toe_col) * S, h, TOE + (toe_row - py) * S))
-    return table[(j, i)]
-for j in range(len(gy) - 1):
-    for i in range(len(gx) - 1):
-        if not (inside[j, i] or inside[j, i + 1] or inside[j + 1, i] or inside[j + 1, i + 1]): continue
-        quad = ((j, i), (j, i + 1), (j + 1, i + 1), (j + 1, i))
-        for table, sign, order in ((front, 1, quad), (back, -1, tuple(reversed(quad)))):
-            f = bm.faces.new([vert(table, a, b, sign) for a, b in order])
-            for l, (a, b) in zip(f.loops, order):
-                l[uv].uv = atlas_uv(ox + gx[b] + 0.5, oy + gy[a] + 0.5)
-bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-7)      # front and back meet round the outline
-bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-dancer = obj_from_bm("theresia_dancer", bm, [M["art"]], smooth=True)
-# soften the stair-steps of the pixel grid along her outline
-sm = dancer.modifiers.new("soften", "SMOOTH"); sm.factor = 0.5; sm.iterations = 2
+
+def to3d(px, py, depth=0.0):
+    # seen from the front, +x is on the left: the drawing's x runs the other way
+    return Vector((-(px - toe_col) * S, depth * S, TOE + (toe_row - py) * S))
+def d_at(px, py):
+    return float(dist[min(max(int(round(py)), 0), rows - 1), min(max(int(round(px)), 0), cols - 1)])
+
+def centred(px, py, nx, ny, reach):
+    """Slide across the limb to its middle: where the outline is furthest."""
+    best = (d_at(px, py), px, py)
+    for k in range(-reach, reach + 1):
+        d = d_at(px + nx * k, py + ny * k)
+        if d > best[0] + 0.5: best = (d, px + nx * k, py + ny * k)
+    return best[1], best[2], best[0]
+
+def skin_object(name, pts, radii, flat_y=1.0):
+    """A tube through 3D points with a radius at each (Blender's skin modifier, then subdivided), as a plain mesh."""
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(p) for p in pts], [(i, i + 1) for i in range(len(pts) - 1)], [])
+    o = link(bpy.data.objects.new(name, me))
+    sk = o.modifiers.new("skin", "SKIN"); sk.use_smooth_shade = True
+    for i, r in enumerate(radii):
+        me.skin_vertices[0].data[i].radius = (r, r * flat_y)
+    me.skin_vertices[0].data[0].use_root = True
+    sub = o.modifiers.new("sub", "SUBSURF"); sub.levels = 2; sub.render_levels = 2
+    dg = bpy.context.evaluated_depsgraph_get()
+    m2 = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+    bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
+    return link(bpy.data.objects.new(name, m2))
+
+def limb(name, joints, depth0, depth1, rmax, rmin=1.2, reach=9, fat=1.0):
+    """joints: sprite pixels along the limb. Sampled every 3 px, each sample moved to the limb's middle."""
+    raw = []
+    for (ax, ay), (bx, by) in zip(joints, joints[1:]):
+        L = math.hypot(bx - ax, by - ay); n = max(2, int(L / 3))
+        nx, ny = -(by - ay) / L, (bx - ax) / L
+        for k in range(n):
+            t = k / n
+            raw.append(centred(ax + (bx - ax) * t, ay + (by - ay) * t, nx, ny, reach))
+    raw.append((joints[-1][0], joints[-1][1], rmin))
+    # smooth the traced line and the radii a little, so the tube runs clean
+    xs = np.array([r[0] for r in raw]); ys = np.array([r[1] for r in raw]); rs = np.array([r[2] for r in raw])
+    for arr in (xs, ys, rs):
+        for _ in range(2): arr[1:-1] = (arr[:-2] + 2 * arr[1:-1] + arr[2:]) / 4
+    rs = np.clip(rs * fat, rmin, rmax)
+    rs[-1] = rmin                                                  # fingertips and toes come to a point
+    n = len(xs)
+    pts = [to3d(xs[i], ys[i], depth0 + (depth1 - depth0) * i / (n - 1)) for i in range(n)]
+    return skin_object(name, pts, [r * S for r in rs])
+
+def ball(name, px, py, depth, r, sy=1.0, sz=1.0):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=32, v_segments=20, radius=r * S)
+    bmesh.ops.scale(bm, vec=(1, sy, sz), verts=bm.verts)
+    bmesh.ops.translate(bm, vec=to3d(px, py, depth), verts=bm.verts)
+    return obj_from_bm(name, bm, [], smooth=True)
+
+print("head r", d_at(112, 104), "waist", d_at(100, 178), "chest", d_at(101, 155))
+parts = []
+# the body: hips up to the neck, wider across (y) than it is deep, as a body is
+torso = limb("d_torso", [(100, 206), (100, 180), (101, 156), (104, 136)], 0, 0, rmax=19, rmin=10, reach=6)
+torso.scale.y = 1.45; parts.append(torso)
+parts.append(limb("d_neck", [(103, 136), (106, 124), (109, 114)], 0, 0, rmax=6.5, rmin=5.5, reach=4))
+parts.append(ball("d_head", 112, 104, 0, min(d_at(112, 104), 19), sy=0.92, sz=1.05))
+parts.append(ball("d_bun", 133, 101, 0, 9))
+# shoulders, so the arms grow out of the body
+parts.append(ball("d_shoulder_a", 94, 143, 11, 8.5))
+parts.append(ball("d_shoulder_b", 110, 145, -11, 8.5))
+# the raised arm on the near side, the outstretched one on the far side
+parts.append(limb("d_arm_up", [(92, 142), (74, 88), (63, 36), (58, 8)], 13, 9, rmax=7.5))
+parts.append(limb("d_arm_out", [(114, 146), (172, 128), (232, 112), (252, 103)], -13, -9, rmax=7.5))
+# the standing leg, and the one raised behind in arabesque
+parts.append(limb("d_leg_stand", [(101, 214), (106, 300), (108, 386), (108, 423)], 7, 4, rmax=15))
+parts.append(limb("d_leg_up", [(117, 214), (205, 222), (285, 216), (323, 214)], -7, -4, rmax=14))
+
+# the tutu: a full round disc of stiff layered net round her hips, its edge cut in points, tilted as drawn
+TUTU_C = (102, 198)                                         # its middle, in the drawing
+TUTU_TILT = Matrix.Rotation(-math.atan2(205 - 182, 205), 3, "Y")   # the drawn disc rises toward her back
+TUTU_O = to3d(*TUTU_C, 0)
+M["tutu"] = mat("tutu", (230, 225, 225))                    # a marker: these faces get the tutu's own mapping
+def tutu(name, R, h_top, h_bot, lift, points=26):
+    bm = bmesh.new()
+    NR, NA = 10, 96
+    centre = TUTU_O + Vector((0, 0, lift * S))
+    rot = TUTU_TILT
+    def ring(z_of, r_of):
+        out = []
+        for a in range(NA):
+            th = 2 * math.pi * a / NA
+            ragged = 1 + 0.07 * abs(math.sin(points * th / 2))   # points along the edge
+            out.append([centre + rot @ Vector((r * ragged * math.cos(th), r * ragged * math.sin(th), z_of(r / (R * S)))) for r in r_of])
+        return out
+    radii = [R * S * (k + 1) / NR for k in range(NR)]
+    top = ring(lambda f: h_top * S * (1 - f ** 1.6), radii)
+    bot = ring(lambda f: -h_bot * S * (1 - f ** 1.6), radii)
+    V = lambda co: bm.verts.new(co)
+    T = [[V(c) for c in col] for col in top]; B = [[V(c) for c in col] for col in bot]
+    ct = V(centre + rot @ Vector((0, 0, h_top * S))); cb = V(centre + rot @ Vector((0, 0, -h_bot * S)))
+    for a in range(NA):
+        b = (a + 1) % NA
+        bm.faces.new((ct, T[a][0], T[b][0])); bm.faces.new((cb, B[b][0], B[a][0]))
+        for k in range(NR - 1):
+            bm.faces.new((T[a][k], T[a][k + 1], T[b][k + 1], T[b][k]))
+            bm.faces.new((B[a][k], B[b][k], B[b][k + 1], B[a][k + 1]))
+        bm.faces.new((T[a][-1], B[a][-1], B[b][-1], T[b][-1]))   # the rim
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj_from_bm(name, bm, [M["tutu"]], smooth=True)
+parts.append(tutu("d_tutu", 104, 9, 7, 0))
+parts.append(tutu("d_tutu_top", 86, 5, 3, 5, points=20))
+
+# one mesh, the drawing projected on it from the front
+bpy.ops.object.select_all(action="DESELECT")
+for o in parts: o.select_set(True)
+bpy.context.view_layer.objects.active = parts[0]
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.ops.object.join()
+dancer = bpy.context.view_layer.objects.active; dancer.name = "theresia_dancer"
+is_tutu = {i for i, m in enumerate(dancer.data.materials) if m and m.name.startswith("tutu")}
+tutu_inv = TUTU_TILT.inverted()
+uvl = dancer.data.uv_layers.new(name="UVMap")
+for poly in dancer.data.polygons:
+    on_tutu = poly.material_index in is_tutu
+    poly.use_smooth = True
+    for li in poly.loop_indices:
+        co = dancer.data.vertices[dancer.data.loops[li].vertex_index].co
+        if on_tutu:
+            # the disc wears the drawing's tutu in rings: its half from her waist out to its edge, by distance from her
+            lc = tutu_inv @ (co - TUTU_O)
+            rr = math.hypot(lc.x, lc.y) / S
+            th = math.atan2(lc.y, lc.x)
+            # only the inside of the drawn tutu (its outlines would come out as rings), varied round the disc
+            px = 92 - min(rr / 104, 1.1) * 58 + 10 * math.sin(3 * th)
+            py = 199 + 7 * math.sin(2 * th + 1) - lc.z / S * 0.5
+        else:
+            px = toe_col - co.x / S; py = toe_row - (co.z - TOE) / S
+        # keep inside her own drawing: points just outside it take the nearest edge colour
+        uvl.data[li].uv = atlas_uv(ox + min(max(px, 0), cols - 1) + 0.5, oy + min(max(py, 0), rows - 1) + 0.5)
+for poly in dancer.data.polygons: poly.material_index = 0
+dancer.data.materials.clear(); dancer.data.materials.append(M["art"])
 
 # two models: the box, and what turns on it (the dancer on her pin), both about the same origin (export with "keep")
 root = link(bpy.data.objects.new("Theresia", None))
@@ -214,6 +329,8 @@ def shot(name, loc, target, lens=50):
 shot("theresia_front.png", (0.0, 1.15, 0.24), (0, 0, 0.23))
 shot("theresia_angle.png", (-0.6, 0.9, 0.38), (0, 0, 0.2))
 shot("theresia_side.png", (1.15, 0.0, 0.24), (0, 0, 0.23))
+shot("theresia_dancer.png", (-0.35, 0.55, 0.42), (0, 0, 0.33), 60)
+shot("theresia_dancer_top.png", (0.15, 0.25, 0.8), (0, 0, 0.32), 60)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "theresia.blend"))
 print("done", "dancer verts", len(dancer.data.vertices))
