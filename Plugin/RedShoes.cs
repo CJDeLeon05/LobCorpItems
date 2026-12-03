@@ -279,11 +279,27 @@ namespace LobCorpItems
             if (parent != null) anchor = parent.parent;
             if (!anchor) { Plugin.Log.LogWarning($"Red Shoes: {p.name} has no {type} attachment point."); return; }
 
-            // The foot's own model: the base meshes the game lists for it, else meshes under the anchor.
+            // The foot's own model. The foot slot hangs from the leg, and has no model of its own: the leg is the
+            // "...Mesh" slot. Look there (any renderer, skinned too), then under the leg slots, then by name.
+            bool rightSide = type == SemiFunc.CosmeticType.FootRight;
+            var slots = rightSide
+                ? new[] { SemiFunc.CosmeticType.FootRight, SemiFunc.CosmeticType.LegRightMesh, SemiFunc.CosmeticType.LegRight }
+                : new[] { SemiFunc.CosmeticType.FootLeft, SemiFunc.CosmeticType.LegLeftMesh, SemiFunc.CosmeticType.LegLeft };
             var meshes = new List<Renderer>();
-            if (parent.baseMeshes != null)
-                foreach (var t in parent.baseMeshes) if (t) meshes.AddRange(t.GetComponentsInChildren<MeshRenderer>(true));
-            if (meshes.Count == 0) meshes.AddRange(anchor.GetComponentsInChildren<MeshRenderer>(true));
+            foreach (var slot in slots)
+            {
+                if (meshes.Count > 0) break;
+                var cp = cos.cosmeticParents.Find(x => x.cosmeticType == slot);
+                if (cp?.baseMeshes != null) foreach (var t in cp.baseMeshes) if (t) meshes.AddRange(t.GetComponentsInChildren<Renderer>(true));
+            }
+            if (meshes.Count == 0 && p.playerAvatarVisuals)
+                foreach (var r in p.playerAvatarVisuals.GetComponentsInChildren<Renderer>(true))
+                {
+                    string n = r.name.ToLowerInvariant();
+                    if (n.Contains("leg") && (rightSide ? n.Contains("right") || n.EndsWith(" r") || n.EndsWith("_r") || n.EndsWith(".r")
+                                                       : n.Contains("left") || n.EndsWith(" l") || n.EndsWith("_l") || n.EndsWith(".l"))) meshes.Add(r);
+                }
+            meshes.RemoveAll(r => !(r is MeshRenderer || r is SkinnedMeshRenderer));
 
             // Measure in the frame of the body you see (it turns on its own, a little behind the player's root).
             var body = p.playerAvatarVisuals ? p.playerAvatarVisuals.transform : p.transform;
@@ -295,9 +311,9 @@ namespace LobCorpItems
                 Vector3 sum = Vector3.zero; int n = 0;
                 foreach (var r in meshes)
                 {
-                    var mf = r.GetComponent<MeshFilter>();
-                    if (!mf || !mf.sharedMesh) continue;
-                    var b = mf.sharedMesh.bounds;
+                    Mesh m = r is SkinnedMeshRenderer sk ? sk.sharedMesh : r.GetComponent<MeshFilter>()?.sharedMesh;
+                    if (!m) continue;
+                    var b = m.bounds;
                     for (int i = 0; i < 8; i++)
                     {
                         var c = r.transform.TransformPoint(new Vector3(i % 2 == 0 ? b.min.x : b.max.x, (i / 2) % 2 == 0 ? b.min.y : b.max.y, i / 4 == 0 ? b.min.z : b.max.z));
@@ -312,6 +328,13 @@ namespace LobCorpItems
                     centre = fwd * ((minF + maxF) / 2f) + right * ((minR + maxR) / 2f) + Vector3.up * bottom;
                 }
             }
+            // Sanity: a foot stands on the floor (the player's root), a hand's width out from the middle. If the
+            // measurement put it somewhere silly (or found nothing), stand it there.
+            Vector3 rel = centre - p.transform.position;
+            float relR = Vector3.Dot(rel, right), relF = Vector3.Dot(rel, fwd);
+            if (meshes.Count == 0 || Mathf.Abs(relR) > 0.2f || Mathf.Abs(relF) > 0.2f) { relR = 0.07f * (rightSide ? 1f : -1f); relF = 0f; }
+            if (meshes.Count == 0 || Mathf.Abs(rel.y) > 0.15f) rel.y = 0f;
+            centre = p.transform.position + right * relR + fwd * relF + Vector3.up * rel.y;
             // A sensible size if the foot couldn't be measured (or measured silly).
             if (len < 0.04f || len > 0.6f) len = 0.16f;
             if (wid < 0.03f || wid > 0.4f) wid = len * 0.45f;
@@ -328,7 +351,7 @@ namespace LobCorpItems
             shoe.transform.SetParent(anchor, true);
             var foot = new Foot { shoe = shoe, anchor = anchor, reference = meshes.Count > 0 ? meshes[0] : null };
             feet.Add(foot);
-            Plugin.Log.LogInfo($"Red Shoes on {p.name} {type}: anchor \"{anchor.name}\", {meshes.Count} foot meshes, foot {len:F3} x {wid:F3} m, shoe scale {shoe.transform.localScale}.");
+            Plugin.Log.LogInfo($"Red Shoes on {p.name} {type}: anchor \"{anchor.name}\", foot meshes [{string.Join(", ", meshes.ConvertAll(r => r.name))}], at {centre - p.transform.position} from the player, foot {len:F3} x {wid:F3} m, shoe scale {shoe.transform.localScale}.");
             Show(foot);
         }
 
