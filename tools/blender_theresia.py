@@ -223,11 +223,12 @@ parts = []
 torso = limb("d_torso", [(100, 206), (100, 180), (101, 156), (104, 136)], 0, 0, rmax=19, rmin=10, reach=6)
 torso.scale.y = 1.45; parts.append(torso)
 HEAD = ("d_head", "d_bun")             # these get her black hair, where the drawing has it
-parts.append(limb("d_neck", [(103, 136), (106, 124), (109, 114)], 0, 0, rmax=6.5, rmin=5.5, reach=4))
+parts.append(limb("d_neck", [(103, 137), (105, 129), (108, 121)], 0, 0, rmax=6.5, rmin=5.8, reach=3))
 # the head: from her face (x 90) to the back of her hair (x 127), crown (y 88) to chin (y 120)
 # The head, shaped: a skull-like cranium, the jaw narrowing to a chin, a flatter face with eye sockets; she looks up
 # and forward (+x) as in the drawing. Built in the head's own frame: f forward, s to the side, u up.
-HEAD_C, HEAD_R, HEAD_TILT = to3d(108, 104, 0), 17.5 * S, math.radians(25)
+NECK_DROP = 5                           # pixels: the head sits this much lower than drawn (a shorter neck)
+HEAD_C, HEAD_R, HEAD_TILT = to3d(108, 104 + NECK_DROP, 0), 17.5 * S, math.radians(25)
 HF = Vector((math.cos(HEAD_TILT), 0, math.sin(HEAD_TILT))); HS = Vector((0, 1, 0)); HU = Vector((-math.sin(HEAD_TILT), 0, math.cos(HEAD_TILT)))
 EYES = [(0.80, side * 0.32, 0.02) for side in (1, -1)]       # f, s, u on the unit head
 def smooth01(e0, e1, x):
@@ -276,7 +277,7 @@ for k, side in enumerate((1, -1)):
     basis = Matrix((HF, HS, HU)).transposed()
     bmesh.ops.transform(bm, matrix=Matrix.Translation(HEAD_C + (HF * -0.02 + HS * side * 0.80 + HU * -0.12) * HEAD_R) @ basis.to_4x4(), verts=bm.verts)
     parts.append(obj_from_bm(f"d_ear{k}", bm, [], smooth=True))
-BUN = (128, 100)
+BUN = (128, 100 + NECK_DROP)
 parts.append(ball("d_bun", *BUN, 0, 9))
 # the ribbon round the base of the bun (a pale band in the sprite)
 def ribbon(name):
