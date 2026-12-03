@@ -1,3 +1,5 @@
+- **0.8.0**
+    - Test build: Shelter from the 27th of March.
 - **0.7.0**
     - Test build: Backward Clock.
     - Flesh Idol (and the clock) stay upright while held, front toward you, and are lighter in the hands; praying no longer drags the idol into the floor.

@@ -23,7 +23,20 @@ namespace LobCorpItems
         {
             try { DontTouchMe.LevelReady(); }
             catch (System.Exception e) { Plugin.Log.LogError("Don't Touch Me: " + e); }
+            try { Shelter.LevelReady(); }
+            catch (System.Exception e) { Plugin.Log.LogError("Shelter: " + e); }
         }
+
+        /// <summary>In the shelter, nothing can hurt you.</summary>
+        [HarmonyPatch(typeof(PlayerHealth), nameof(PlayerHealth.Hurt))]
+        [HarmonyPrefix]
+        static bool ShelteredHurt(PlayerHealth __instance)
+            => !(Shelter.LocalInside && __instance.playerAvatar == PlayerAvatar.instance);
+
+        [HarmonyPatch(typeof(PlayerAvatar), nameof(PlayerAvatar.PlayerDeath))]
+        [HarmonyPrefix]
+        static bool ShelteredDeath(PlayerAvatar __instance)
+            => !(Shelter.LocalInside && __instance == PlayerAvatar.instance);
     }
 
     /// <summary>A short message on this player's screen, in the game's item text box, kept up for a few seconds.</summary>

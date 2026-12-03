@@ -15,7 +15,7 @@ namespace LobCorpItems
     {
         const int SoundRate = 24000;
 
-        static byte[] Bytes(string name)
+        internal static byte[] Bytes(string name)
         {
             using (var s = typeof(Assets).Assembly.GetManifestResourceStream("LobCorpItems." + name))
             {
