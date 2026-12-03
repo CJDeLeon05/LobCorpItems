@@ -189,7 +189,7 @@ def skin_object(name, pts, radii, flat_y=1.0):
     bpy.data.objects.remove(o); bpy.data.meshes.remove(me)
     return link(bpy.data.objects.new(name, m2))
 
-def limb(name, joints, depth0, depth1, rmax, rmin=1.2, reach=9, fat=1.0):
+def limb(name, joints, depth0, depth1, rmax, rmin=1.2, reach=9, fat=1.0, passes=2):
     """joints: sprite pixels along the limb. Sampled every 3 px, each sample moved to the limb's middle."""
     raw = []
     for (ax, ay), (bx, by) in zip(joints, joints[1:]):
@@ -202,7 +202,7 @@ def limb(name, joints, depth0, depth1, rmax, rmin=1.2, reach=9, fat=1.0):
     # smooth the traced line and the radii a little, so the tube runs clean
     xs = np.array([r[0] for r in raw]); ys = np.array([r[1] for r in raw]); rs = np.array([r[2] for r in raw])
     for arr in (xs, ys, rs):
-        for _ in range(2): arr[1:-1] = (arr[:-2] + 2 * arr[1:-1] + arr[2:]) / 4
+        for _ in range(passes): arr[1:-1] = (arr[:-2] + 2 * arr[1:-1] + arr[2:]) / 4
     rs = np.clip(rs * fat, rmin, rmax)
     rs[-1] = rmin                                                  # fingertips and toes come to a point
     n = len(xs)
@@ -222,18 +222,58 @@ parts = []
 # the body: hips up to the neck, wider across (y) than it is deep, as a body is
 torso = limb("d_torso", [(100, 206), (100, 180), (101, 156), (104, 136)], 0, 0, rmax=19, rmin=10, reach=6)
 torso.scale.y = 1.45; parts.append(torso)
-BODY = ("d_torso", "d_neck", "d_head", "d_nose", "d_bun", "d_shoulder_a", "d_shoulder_b")
+HEAD = ("d_head", "d_bun")             # these get her black hair, where the drawing has it
 parts.append(limb("d_neck", [(103, 136), (106, 124), (109, 114)], 0, 0, rmax=6.5, rmin=5.5, reach=4))
 # the head: from her face (x 90) to the back of her hair (x 127), crown (y 88) to chin (y 120)
-parts.append(ball("d_head", 108, 104, 0, 17.5, sy=0.85, sz=0.95))
+# The head, shaped: a skull-like cranium, the jaw narrowing to a chin, a flatter face with eye sockets; she looks up
+# and forward (+x) as in the drawing. Built in the head's own frame: f forward, s to the side, u up.
+HEAD_C, HEAD_R, HEAD_TILT = to3d(108, 104, 0), 17.5 * S, math.radians(25)
+HF = Vector((math.cos(HEAD_TILT), 0, math.sin(HEAD_TILT))); HS = Vector((0, 1, 0)); HU = Vector((-math.sin(HEAD_TILT), 0, math.cos(HEAD_TILT)))
+EYES = [(0.80, side * 0.32, 0.02) for side in (1, -1)]       # f, s, u on the unit head
+def smooth01(e0, e1, x):
+    t = min(max((x - e0) / (e1 - e0), 0), 1); return t * t * (3 - 2 * t)
+def human_head(name):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=32, radius=1)
+    for v in bm.verts:
+        a, b, c = v.co.x, v.co.y, v.co.z                     # sphere x -> forward, y -> side, z -> up
+        a *= 1.0; b *= 0.80; c *= 1.12                       # a head is taller than deep, deeper than wide
+        low = smooth01(0.0, -0.9, c)                         # 0 at the middle, 1 at the chin
+        b *= 1 - 0.28 * low                                  # the jaw narrows
+        if a < 0: a *= 1 - 0.45 * smooth01(-0.1, -0.8, c)     # under the back of the skull it falls in to the neck
+        else:
+            a *= 1 - 0.08 * (1 - b * b)                      # the face is flatter than the skull
+            a += 0.04 * low * max(0, 1 - abs(b) * 2)        # a little chin
+        p = Vector((a, b, c))
+        for ef, es, eu in EYES:                              # eye sockets
+            d = (p - Vector((ef, es, eu))).length
+            p -= p.normalized() * 0.07 * math.exp(-(d / 0.16) ** 2)
+        v.co = HEAD_C + (HF * p.x + HS * p.y + HU * p.z) * HEAD_R
+    o = obj_from_bm(name, bm, [], smooth=True)
+    return o
+parts.append(human_head("d_head"))
+for k, (ef, es, eu) in enumerate(EYES):
+    at = HEAD_C + (HF * (ef - 0.13) + HS * es + HU * eu) * HEAD_R
+    look = HF * 0.085 * HEAD_R
+    for nm, r_, off, sq in (("d_eye", 0.14, 0, 1.0), ("d_iris", 0.075, 1, 0.45)):
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=r_ * HEAD_R)
+        bmesh.ops.scale(bm, vec=(sq, 1, 1), verts=bm.verts)
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-HEAD_TILT, 3, "Y"), verts=bm.verts)
+        bmesh.ops.translate(bm, vec=at + look * off, verts=bm.verts)
+        parts.append(obj_from_bm(f"{nm}{k}", bm, [], smooth=True))
 # a little nose, as in the drawing: on the front of her face, tipped up with her face
-parts.append(ball("d_nose", 91, 105, 0, 2.6, sx=1.7, sy=0.8, sz=1.0, tip=25))
+nose_at = HEAD_C + (HF * 0.84 + HU * -0.2) * HEAD_R
+bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=0.075 * HEAD_R)
+bmesh.ops.scale(bm, vec=(1.6, 0.8, 1.5), verts=bm.verts)
+bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-HEAD_TILT + math.radians(-20), 3, "Y"), verts=bm.verts)
+bmesh.ops.translate(bm, vec=nose_at, verts=bm.verts)
+parts.append(obj_from_bm("d_nose", bm, [], smooth=True))
 parts.append(ball("d_bun", 133, 101, 0, 9))
 # shoulders, so the arms grow out of the body
 parts.append(ball("d_shoulder_a", 94, 143, 11, 8.5))
 parts.append(ball("d_shoulder_b", 110, 145, -11, 8.5))
 # the raised arm on the near side, the outstretched one on the far side
-parts.append(limb("d_arm_up", [(92, 142), (74, 88), (63, 36), (58, 8)], 13, 9, rmax=7.5))
+parts.append(limb("d_arm_up", [(92, 142), (74, 88), (63, 36), (58, 8)], 13, 9, rmax=6.5, reach=3, passes=8))
 parts.append(limb("d_arm_out", [(114, 146), (172, 128), (232, 112), (252, 103)], -13, -9, rmax=7.5))
 # the standing leg, and the one raised behind in arabesque
 parts.append(limb("d_leg_stand", [(101, 214), (106, 300), (108, 386), (108, 423)], 7, 4, rmax=15))
@@ -244,9 +284,10 @@ TUTU_C = (102, 198)                                         # its middle, in the
 TUTU_TILT = Matrix.Rotation(-math.atan2(205 - 182, 205), 3, "Y")   # the drawn disc rises toward her back
 TUTU_O = to3d(*TUTU_C, 0)
 M["tutu"] = mat("tutu", (230, 225, 225))                    # a marker: these faces get the tutu's own mapping
+PLEAT_H = 4.0                                               # pixels, at the edge
 def tutu(name, R, h_top, h_bot, lift, points=26):
     bm = bmesh.new()
-    NR, NA = 10, 96
+    NR, NA = 12, 26 * 8
     centre = TUTU_O + Vector((0, 0, lift * S))
     rot = TUTU_TILT
     def ring(z_of, r_of):
@@ -254,7 +295,9 @@ def tutu(name, R, h_top, h_bot, lift, points=26):
         for a in range(NA):
             th = 2 * math.pi * a / NA
             ragged = 1 + 0.07 * abs(math.sin(points * th / 2))   # points along the edge
-            out.append([centre + rot @ Vector((r * ragged * math.cos(th), r * ragged * math.sin(th), z_of(r / (R * S)))) for r in r_of])
+            # pleats: the net folds up and down in radial ridges that grow toward the edge
+            pleat = lambda f: PLEAT_H * S * f ** 1.3 * math.sin(points * th)
+            out.append([centre + rot @ Vector((r * ragged * math.cos(th), r * ragged * math.sin(th), z_of(r / (R * S)) + pleat(r / (R * S)))) for r in r_of])
         return out
     radii = [R * S * (k + 1) / NR for k in range(NR)]
     top = ring(lambda f: h_top * S * (1 - f ** 1.6), radii)
@@ -274,9 +317,10 @@ def tutu(name, R, h_top, h_bot, lift, points=26):
 parts.append(tutu("d_tutu", 104, 9, 7, 0))
 parts.append(tutu("d_tutu_top", 86, 5, 3, 5, points=20))
 
-M["body"] = mat("body", (220, 210, 210))                     # a marker: these faces keep clear of the outline
+for mk_ in ("headmark", "eyemark", "irismark"): M[mk_] = mat(mk_, (220, 210, 210))   # markers, painted below
 for o in parts:
-    if o.name in BODY: o.data.materials.clear(); o.data.materials.append(M["body"])
+    mk = "headmark" if o.name in HEAD else "eyemark" if o.name.startswith("d_eye") else "irismark" if o.name.startswith("d_iris") else None
+    if mk: o.data.materials.clear(); o.data.materials.append(M[mk])
 # one mesh, the drawing projected on it from the front
 bpy.ops.object.select_all(action="DESELECT")
 for o in parts: o.select_set(True)
@@ -284,35 +328,44 @@ bpy.context.view_layer.objects.active = parts[0]
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 bpy.ops.object.join()
 dancer = bpy.context.view_layer.objects.active; dancer.name = "theresia_dancer"
-mi = {m.name: i for i, m in enumerate(dancer.data.materials) if m}
-is_tutu = {i for n, i in mi.items() if n.startswith("tutu")}
-is_body = {i for n, i in mi.items() if n.startswith("body")}
-tutu_inv = TUTU_TILT.inverted()
-TS = int(D["tutu_size"])
-TA = tuple(int(v) for v in D["tutu_at"])
-uvl = dancer.data.uv_layers.new(name="UVMap")
+# Her paint, redrawn: as in the game she is a pale statue, smeared with old blood, and her hair is black. The colours
+# are the sprite's own (its main colours, quantised).
+PAINT = [
+    mat("statue_light", (176, 168, 167), 0.7), mat("statue", (160, 152, 152), 0.7), mat("statue_shade", (142, 132, 133), 0.7),
+    mat("stain_pale", (124, 100, 104), 0.6), mat("stain", (96, 62, 68), 0.5), mat("stain_deep", (62, 36, 40), 0.45),
+    mat("hair", (22, 17, 17), 0.6), mat("eye", (214, 208, 202), 0.3), mat("iris", (28, 20, 20), 0.3),
+]
+from mathutils import noise
+marks = {i: m.name for i, m in enumerate(dancer.data.materials) if m}
+mark_of = {p.index: marks.get(p.material_index, "") for p in dancer.data.polygons}
+head_faces = {i for i, n in mark_of.items() if n.startswith("headmark")}
+dancer.data.materials.clear()                  # (this resets every face to the first material: paint after)
+for m in PAINT: dancer.data.materials.append(m)
+img = np.array(bpy.data.images.load(os.path.join(SRC, "atlas.png")).pixels[:]).reshape(AH, AW, 4)[::-1]   # top row first
+def dark(px, py):
+    x, y = int(round(px)), int(round(py))
+    if not (0 <= x < cols and 0 <= y < rows) or not mask[y, x]: return False
+    c = img[oy + y, ox + x]
+    return c[0] + c[1] + c[2] < 0.25 * 3 * 0.35
 for poly in dancer.data.polygons:
     poly.use_smooth = True
-    for li in poly.loop_indices:
-        v = dancer.data.vertices[dancer.data.loops[li].vertex_index]
-        co = v.co
-        if poly.material_index in is_tutu:
-            # the disc: seen from above onto the square of tutu net (prep_theresia.py), the same scale as the drawing
-            lc = tutu_inv @ (co - TUTU_O)
-            ax = min(max(TA[0] + TS / 2 + lc.x / S * 0.66, TA[0] + 1), TA[0] + TS - 1)
-            ay = min(max(TA[1] + TS / 2 + lc.y / S * 0.66, TA[1] + 1), TA[1] + TS - 1)
-            uvl.data[li].uv = atlas_uv(ax, ay)
-            continue
-        px = toe_col - co.x / S; py = toe_row - (co.z - TOE) / S
-        if poly.material_index in is_body:
-            # where the surface turns away from the front, the drawing's dark outline would smear across it:
-            # look a few pixels further in instead
-            n = v.normal; k = 6.0 * (1 - n.y * n.y)
-            px += n.x * k; py += n.z * k
-        # keep inside her own drawing: points just outside it take the nearest edge colour
-        uvl.data[li].uv = atlas_uv(ox + min(max(px, 0), cols - 1) + 0.5, oy + min(max(py, 0), rows - 1) + 0.5)
-for poly in dancer.data.polygons: poly.material_index = 0
-dancer.data.materials.clear(); dancer.data.materials.append(M["art"])
+    c = poly.center
+    if mark_of[poly.index].startswith("eyemark"): poly.material_index = 7; continue
+    if mark_of[poly.index].startswith("irismark"): poly.material_index = 8; continue
+    if poly.index in head_faces:
+        # hair, drawn back into a bun: all but her face (the front, +x, below the hairline) and the bun
+        q = c - HEAD_C
+        a_, u_ = q.dot(HF) / HEAD_R, q.dot(HU) / HEAD_R
+        s_ = q.dot(HS) / HEAD_R
+        # the face: the front, below the hairline, between the temples; the rest is hair
+        if u_ > -0.5 and ((q.length > 1.3 * HEAD_R and u_ > 0) or a_ < 0.3) or u_ > 0.45 - 0.2 * a_ or (abs(s_) > 0.5 and u_ > -0.35 and a_ < 0.75):
+            poly.material_index = 6; continue
+    q = c * 1.0
+    # blood: blotches of a centimetre or two, with darker hearts, and runs that streak downward
+    blood = noise.noise(Vector((q.x * 55, q.y * 55, q.z * 22))) * 0.7 + noise.noise(q * 140) * 0.35
+    if blood > 0.38: poly.material_index = 5 if blood > 0.72 else 4 if blood > 0.52 else 3; continue
+    tone = noise.noise(q * 30 + Vector((5, 5, 5))) + noise.noise(q * 90) * 0.4
+    poly.material_index = 0 if tone > 0.3 else 2 if tone < -0.35 else 1
 
 # two models: the box, and what turns on it (the dancer on her pin), both about the same origin (export with "keep")
 root = link(bpy.data.objects.new("Theresia", None))
@@ -347,6 +400,7 @@ shot("theresia_side.png", (1.15, 0.0, 0.24), (0, 0, 0.23))
 shot("theresia_dancer.png", (-0.35, 0.55, 0.42), (0, 0, 0.33), 60)
 shot("theresia_dancer_top.png", (0.15, 0.25, 0.8), (0, 0, 0.32), 60)
 shot("theresia_face.png", (0.2, -0.2, 0.44), (0.008, 0, 0.42), 80)
+shot("theresia_face_front.png", (0.3, 0.02, 0.5), (0.008, 0, 0.425), 90)
 
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "theresia.blend"))
 print("done", "dancer verts", len(dancer.data.vertices))
