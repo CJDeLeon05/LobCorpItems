@@ -268,6 +268,14 @@ bmesh.ops.scale(bm, vec=(1.6, 0.8, 1.5), verts=bm.verts)
 bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-HEAD_TILT + math.radians(-20), 3, "Y"), verts=bm.verts)
 bmesh.ops.translate(bm, vec=nose_at, verts=bm.verts)
 parts.append(obj_from_bm("d_nose", bm, [], smooth=True))
+# ears: stylised flat ovals on the sides of the head, a little behind the middle, leaning back with the head
+for k, side in enumerate((1, -1)):
+    bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=HEAD_R)
+    bmesh.ops.scale(bm, vec=(0.11, 0.05, 0.22), verts=bm.verts)          # (forward, out, up) in the head's frame
+    bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-15), 3, "Y"), verts=bm.verts)
+    basis = Matrix((HF, HS, HU)).transposed()
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(HEAD_C + (HF * -0.02 + HS * side * 0.80 + HU * -0.12) * HEAD_R) @ basis.to_4x4(), verts=bm.verts)
+    parts.append(obj_from_bm(f"d_ear{k}", bm, [], smooth=True))
 BUN = (128, 100)
 parts.append(ball("d_bun", *BUN, 0, 9))
 # the ribbon round the base of the bun (a pale band in the sprite)
