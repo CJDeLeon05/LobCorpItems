@@ -158,8 +158,10 @@ def ends(t):
 
 def topline(t):
     """Faces above this height are cut away. A ballet flat is cut low and long: a heel cup at the back, low sides,
-    and a short vamp that only covers the toes, its edge a deep U."""
-    return 0.03 + 0.009 * (1 - smooth(0.0, 0.4, t)) + 0.1 * smooth(0.62, 0.84, t)
+    and a short vamp that only covers the toes (its edge, the throat, is cut in plan: see THROAT)."""
+    return 0.03 + 0.009 * (1 - smooth(0.0, 0.4, t))
+
+THROAT = (0.5, 0.7)    # the throat, seen from above, is a round U: it starts closing at the first t, meets at the second
 
 def section(theta, wr, wl, h, t):
     """The cross-section, theta 0 at the top centre round to pi at the bottom. A flat sole the width of the footprint;
@@ -167,7 +169,7 @@ def section(theta, wr, wl, h, t):
     wr is the sole's half-width on the +x side, wl on the -x side."""
     cx, cz = math.sin(theta), math.cos(theta)
     w = wr if cx >= 0 else wl
-    vamp = smooth(0.6, 0.8, t)
+    vamp = smooth(0.48, 0.72, t)
     ur, ul = uppers(t)
     up = w + ((ur if cx >= 0 else ul) - w) * (1 - vamp)     # half-width at the top of the wall
     p = 0.22 + 0.78 * vamp                    # small: straight walls; 1: a round dome (an ellipse over the toes)
@@ -178,10 +180,20 @@ def last():
     """A foot-shaped shell. Each ring is an arc from the opening's edge on one side, under the sole, up to the edge on
     the other; where the vamp covers the foot the arc closes over the top. So the edge is a smooth curve by construction."""
     bm = bmesh.new()
-    N, R = 110, 64
+    N, R = 150, 64
     rings = []
-    for i in range(N + 1):
-        t = 0.5 - 0.5 * math.cos(math.pi * i / N)     # rings packed closer at the round heel and toe
+    ts = [0.5 - 0.5 * math.cos(math.pi * i / N) for i in range(N + 1)]     # rings packed closer at the round heel and toe
+    ta, tf = THROAT                                    # and many more where the throat's U closes, so its front is round
+    # rings spaced evenly along the U's curve (as seen from above), so its round front gets as many as its sides
+    curve = [(k / 2000, (1 - (k / 2000) ** 2.5) ** 0.4) for k in range(2001)]
+    arc = [0.0]
+    for (u0, x0), (u1, x1) in zip(curve, curve[1:]): arc.append(arc[-1] + math.hypot((u1 - u0) * (tf - ta) * L, (x1 - x0) * 0.047))
+    extra = []
+    for k in range(1, 48):
+        want = arc[-1] * k / 48
+        extra.append(curve[min(range(len(arc)), key=lambda q: abs(arc[q] - want))][0])
+    ts = sorted(set([round(t, 6) for t in ts if not (ta < t < tf)] + [round(ta + (tf - ta) * u, 6) for u in extra if 0 < u < 1]))
+    for i, t in enumerate(ts):
         y = (t - 0.5) * L
         (wr, wl), h, e = sides(t), height(t), ends(t)
         zc = h * 0.3
@@ -194,6 +206,16 @@ def last():
                 if section(mid, wr, wl, h, t)[1] > top: lo = mid
                 else: hi = mid
             th0 = lo
+        ta, tf = THROAT
+        if t >= tf: th0 = 0.0
+        elif t > ta:                    # the throat: the opening narrows as a round U (an ellipse's end), seen from above
+            want = section(th0, wr, wl, h, t)[0] * (1 - ((t - ta) / (tf - ta)) ** 2.5) ** 0.4   # a squarish U, round in front
+            lo, hi = 0.0, th0
+            for _ in range(40):
+                mid = (lo + hi) / 2
+                if section(mid, wr, wl, h, t)[0] < want: lo = mid
+                else: hi = mid
+            th0 = lo if want > 0.004 else 0.0      # the last sliver: close it, so the U's front is flat, not a notch
         ring = []
         for j in range(R + 1):
             th = th0 + (2 * math.pi - 2 * th0) * j / R
@@ -201,7 +223,7 @@ def last():
             # the heel is a straight back (rounded in plan only); the toe rounds off in profile too
             ring.append(bm.verts.new((x * e, y, z if t < 0.5 else zc + (z - zc) * e)))
         rings.append(ring)
-    for i in range(N):
+    for i in range(len(rings) - 1):
         for j in range(R):
             a, b = rings[i][j], rings[i][j + 1]
             c, d = rings[i + 1][j + 1], rings[i + 1][j]
