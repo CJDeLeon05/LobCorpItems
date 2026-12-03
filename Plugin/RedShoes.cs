@@ -158,7 +158,8 @@ namespace LobCorpItems
             grab.OverrideGrabDisable(0.2f);
             grab.OverrideIndestructible(0.2f);
             if (grab.grabbedLocal && PhysGrabber.instance) PhysGrabber.instance.ReleaseObject(view ? view.ViewID : -1);
-            if (IsHost && (wearer.isDisabled || !wearer.gameObject.activeInHierarchy)) Send(nameof(TakeOffRPC));
+            // Dead (or gone): they come off where the wearer fell, as SCPItems' cap does.
+            if (IsHost && (wearer.deadSet || wearer.isDisabled || !wearer.gameObject.activeInHierarchy)) TakeOff();
             // The wearer's own game: say something now and then.
             if (wearer.isLocal && !wearer.isDisabled && (mutterIn -= Time.deltaTime) <= 0f)
             {
@@ -230,9 +231,27 @@ namespace LobCorpItems
         {
             // Host: the valuable itself rides along with the wearer, so the extraction point (and the map) find it there.
             if (!wearer || !IsHost || !grab || !grab.rb) return;
+            if (wearer.deadSet || wearer.isDisabled) return;     // Update takes them off: don't follow the body away
+            lastFeet = wearer.transform.position;
+            lastFacing = Flat(wearer.transform.forward);
             grab.OverrideKinematic(0.2f);
             grab.rb.MovePosition(wearer.transform.position + Vector3.up * 0.1f);
             grab.rb.MoveRotation(Quaternion.LookRotation(Flat(wearer.transform.forward)));
+        }
+
+        Vector3 lastFeet, lastFacing = Vector3.forward;     // host: where the wearer last stood alive
+
+        /// <summary>Host: off the wearer, and dropped (with a little hop) where they last stood.</summary>
+        void TakeOff()
+        {
+            if (!wearer) return;
+            Vector3 at = lastFeet != Vector3.zero ? lastFeet : wearer.transform.position;
+            Send(nameof(TakeOffRPC));
+            if (!grab || !grab.rb) return;
+            grab.OverrideKinematic(0f);
+            grab.rb.isKinematic = false;
+            grab.Teleport(at + Vector3.up * 0.5f + lastFacing * 0.3f, Quaternion.LookRotation(lastFacing));
+            grab.rb.linearVelocity = Vector3.up * 1.5f + lastFacing;
         }
 
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }
@@ -243,7 +262,7 @@ namespace LobCorpItems
             if (GameManager.Multiplayer() && !SemiFunc.MasterOnlyRPC(info)) return;
             var p = SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID);
             if (!p || wearer) return;
-            wearer = p;
+            wearer = p; lastFeet = Vector3.zero;
             foreach (var c in colliders) if (c) c.enabled = false;
             foreach (var r in pairRenderers) if (r) r.enabled = false;
             if (p.isLocal)

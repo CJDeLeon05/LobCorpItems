@@ -1,5 +1,6 @@
 - **0.3.0**
     - Test build: Theresia.
+    - Red Shoes: when the wearer dies they come off and drop where the wearer fell.
     - One Sin: bigger, aged bone, a level crown snug on the skull, thorns round both arms; praying, his halo and a stray TV noise fixed. His spawn id is now "Valuable OneBadManyGood".
 - **0.2.0**
     - Test build: The Red Shoes.
