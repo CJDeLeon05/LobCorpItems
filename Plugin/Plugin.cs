@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.1.0";   // keep in sync with manifest.json
+        public const string Version = "0.2.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -21,6 +21,11 @@ namespace LobCorpItems
         internal static ConfigEntry<float> OneSinRange, OneSinKneelSeconds, OneSinCooldown;
         internal static ConfigEntry<int> OneSinHeal;
         internal static ConfigEntry<float> OneSinHymnVolume;
+
+        // ---- O-04-08 The Red Shoes ----------------------------------------------------------------
+        internal static ConfigEntry<bool> ShoesSpawn;
+        internal static ConfigEntry<int> ShoesValueMin, ShoesValueMax;
+        internal static ConfigEntry<float> ShoesFit;
 
         private void Awake()
         {
@@ -36,8 +41,15 @@ namespace LobCorpItems
             OneSinCooldown = Config.Bind(s, "Cooldown", 45f, "Seconds before the same player can confess again.");
             OneSinHymnVolume = Config.Bind(s, "HymnVolume", 0.6f, new ConfigDescription("Volume of his hymn.", new AcceptableValueRange<float>(0f, 1f)));
 
+            const string r = "The Red Shoes";
+            ShoesSpawn = Config.Bind(r, "SpawnsInLevels", true, "Levels can place them like any other valuable. Takes effect after a restart.");
+            ShoesValueMin = Config.Bind(r, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
+            ShoesValueMax = Config.Bind(r, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
+            ShoesFit = Config.Bind(r, "FitOnFoot", 1.15f, "How big the worn shoes are against the player's foot (1 = the foot's own size).");
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
+            Try("The Red Shoes", RedShoes.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

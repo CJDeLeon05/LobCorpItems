@@ -9,6 +9,9 @@ Values, spawning and most timings can be changed in the config.
 ### One Sin and Hundreds of Good Deeds
 **O-03-03.** A skull on a cross, crowned with thorns, floating in a golden glow and singing to itself. It seems to want to hear something from you.
 
+### The Red Shoes
+**O-04-08.** A pair of glossy red flats. Lovely, aren't they? Go on, try them on.
+
 ## Credits
 
 - Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale, made under Project Moon's fan content guidelines.

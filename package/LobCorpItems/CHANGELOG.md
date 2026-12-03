@@ -1,2 +1,4 @@
+- **0.2.0**
+    - Test build: The Red Shoes.
 - **0.1.0**
     - First test build: One Sin and Hundreds of Good Deeds.

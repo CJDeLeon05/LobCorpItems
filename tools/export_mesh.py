@@ -1,8 +1,9 @@
-"""Export One Sin from onesin.blend (made by blender_onesin.py) into the mod's mesh format, with a flat-colour palette.
+"""Export a model from a .blend (made by one of the blender_*.py scripts) into the mod's mesh format, with a flat-colour palette.
 
-    blender -b --factory-startup <onesin.blend> -P export_onesin.py -- <out dir>
+    blender -b --factory-startup <file.blend> -P export_mesh.py -- <root object> <name> <out dir>
 
-Writes <out>/onesin.mesh and <out>/onesin_albedo.png:
+Exports the root object (if it is a mesh) and everything under it.
+Writes <out>/<name>.mesh and <out>/<name>_albedo.png:
   .mesh: int vertexCount, int indexCount, float3 positions, float3 normals, float2 uvs, int indices
          (metres, Unity axes: y up, front +z; Blender (x, y, z) -> (x, z, y) with the winding reversed)
   palette: one 4 px cell per material colour, UV at the cell's centre.
@@ -12,10 +13,11 @@ import os, struct, sys
 import bpy
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-OUT = os.path.abspath(argv[0]) if argv else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "assets"))
+ROOT, NAME = argv[0], argv[1]
+OUT = os.path.abspath(argv[2]) if len(argv) > 2 else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "assets"))
 os.makedirs(OUT, exist_ok=True)
 
-root = bpy.data.objects["OneSin"]
+root = bpy.data.objects[ROOT]
 dg = bpy.context.evaluated_depsgraph_get()
 inv = root.matrix_world.inverted()
 
@@ -32,7 +34,7 @@ def cell(rgb):
     return palette.index(rgb)
 
 tris = []             # (pos[3], nrm[3], cell)
-for o in root.children_recursive:
+for o in [root] + list(root.children_recursive):
     if o.type != "MESH": continue
     ev = o.evaluated_get(dg)
     me = ev.to_mesh()
@@ -69,14 +71,14 @@ for ps, ns, k in tris:
         ids.append(seen[key])
     index += [ids[0], ids[2], ids[1]]          # y/z swap mirrors: reverse the winding
 
-with open(os.path.join(OUT, "onesin.mesh"), "wb") as f:
+with open(os.path.join(OUT, NAME + ".mesh"), "wb") as f:
     f.write(struct.pack("<ii", len(verts), len(index)))
     for v in verts: f.write(struct.pack("<3f", *v[0]))
     for v in verts: f.write(struct.pack("<3f", *v[1]))
     for v in verts: f.write(struct.pack("<2f", *v[2]))
     f.write(struct.pack("<%di" % len(index), *index))
 
-img = bpy.data.images.new("onesin_albedo", 4 * n, 4, alpha=True)
+img = bpy.data.images.new(NAME + "_albedo", 4 * n, 4, alpha=True)
 img.colorspace_settings.name = "sRGB"
 px = []
 for y in range(4):
@@ -84,7 +86,7 @@ for y in range(4):
         r, g, b = palette[x // 4]
         px += [r / 255, g / 255, b / 255, 1.0]
 img.pixels = px
-img.filepath_raw = os.path.join(OUT, "onesin_albedo.png"); img.file_format = "PNG"; img.save()
+img.filepath_raw = os.path.join(OUT, NAME + "_albedo.png"); img.file_format = "PNG"; img.save()
 
 size = (max(xs) - min(xs), max(zs) - min(zs), max(ys) - min(ys))
 print("EXPORT verts=%d tris=%d colours=%d size(w,h,d)=%.3f,%.3f,%.3f" % (len(verts), len(index) // 3, n, *size))

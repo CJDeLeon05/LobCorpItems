@@ -7,6 +7,7 @@ namespace LobCorpItems
     /// with its own behaviour and looks stripped and ours put in.</summary>
     internal static class Loot
     {
+        internal static readonly string[] Small = { "Valuables/02 Small/Valuable Wizard Love Potion", "Valuables/02 Small/Valuable Museum Car" };
         internal static readonly string[] Big = { "Valuables/04 Big/Valuable Manor Television", "Valuables/04 Big/Valuable Museum Boombox" };
 
         internal static GameObject Holder(string name)
