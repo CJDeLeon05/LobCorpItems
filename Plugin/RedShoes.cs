@@ -15,7 +15,7 @@ namespace LobCorpItems
         internal const string LootName = "Valuable Red Shoes";
         internal const string DisplayName = "The Red Shoes";
         const string Mesh = "redshoe";
-        const float ShoeLength = 0.24f, ShoeWidth = 0.110f;    // the model, in metres
+        const float ShoeLength = 0.24f, ShoeWidth = 0.107f;    // the model, in metres
 
         static Material material;
 

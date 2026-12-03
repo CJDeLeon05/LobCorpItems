@@ -35,6 +35,7 @@ def mat(name, rgb, rough=0.5):
 M = {
     "red": mat("red", (196, 12, 18), 0.25),        # patent leather
     "inside": mat("inside", (28, 3, 6), 1.0),     # the dark lining
+    "insole": mat("insole", (52, 8, 12), 0.9),   # the footbed, a little lighter so its foot shape reads from above
     "sole": mat("sole", (70, 10, 12), 0.6),
     "cushion": mat("cushion", (196, 186, 230), 0.9),
     "floor": mat("floor", (70, 72, 76), 0.9),
@@ -135,12 +136,14 @@ def sides(t, arch=True):
     inn *= 1 - 0.12 * smooth(0.72, 1.0, t)
     return out, inn
 
-FLARE = 0.007    # the walls lean out this far by the top edge, so the opening is wide
+FLARE = 0.005    # the walls lean out this far by the top edge, so the opening is wide
 
 def uppers(t):
-    """Half-widths of the top edge: the footprint's own outline, set out by FLARE, so the walls lean open."""
+    """Half-widths of the top edge: a streamlined shoe outline (the footprint without its arch), set out by FLARE.
+    The walls change from the footprint at the bottom to this at the top."""
     o, i = sides(t)
-    return o + FLARE, i + FLARE
+    so, si = sides(t, arch=False)
+    return max(so, o) + FLARE, max(si, i) + FLARE
 
 def height(t):
     """Top of the last: instep height back to the heel, sloping smoothly down to the toes."""
@@ -246,7 +249,7 @@ def slab(name, z0, z1, scale, m, t0=0.0, t1=1.0):
     o = bpy.data.objects.new(name, me); sc.collection.objects.link(o); o.data.materials.append(m)
     return o
 
-insole = slab("insole", 0.0035, 0.0045, 0.9, M["inside"], 0.03, 0.95)
+insole = slab("insole", 0.0035, 0.0045, 0.9, M["insole"], 0.03, 0.95)
 sole = slab("sole", -0.002, 0.001, 0.97, M["sole"], 0.0, 1.0)
 # The sole isn't flat: the heel sits on a small heel, the arch rises off the ground between heel and ball, and the
 # toe springs up. Bend the shoe (upper, insole and sole) along its length; the ground is z = -0.002 (the sole's bottom).
