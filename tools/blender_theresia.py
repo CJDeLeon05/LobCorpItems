@@ -397,6 +397,13 @@ dc = body.modifiers.new("thin", "DECIMATE"); dc.ratio = 0.22
 dg = bpy.context.evaluated_depsgraph_get()
 fused = bpy.data.meshes.new_from_object(body.evaluated_get(dg))
 body.modifiers.clear(); old = body.data; body.data = fused; bpy.data.meshes.remove(old)
+# the head is built fine (for the eyes' pointed corners); thin it where it's smooth, keeping the carving
+head = bpy.data.objects["d_head"]
+dc = head.modifiers.new("thin", "DECIMATE"); dc.ratio = 0.22
+dg = bpy.context.evaluated_depsgraph_get()
+thin = bpy.data.meshes.new_from_object(head.evaluated_get(dg))
+head.modifiers.clear(); old = head.data; head.data = thin; bpy.data.meshes.remove(old)
+print("head faces", len(thin.polygons))
 for p_ in body.data.polygons: p_.use_smooth = True
 print("body faces", len(body.data.polygons))
 parts = rest + [body]
