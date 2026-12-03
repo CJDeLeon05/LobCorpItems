@@ -30,7 +30,7 @@ namespace LobCorpItems
         // ---- T-09-09 Theresia ---------------------------------------------------------------------
         internal static ConfigEntry<bool> TheresiaSpawns;
         internal static ConfigEntry<int> TheresiaValueMin, TheresiaValueMax;
-        internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaVolume;
+        internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume;
 
         private void Awake()
         {
@@ -66,6 +66,7 @@ namespace LobCorpItems
             TheresiaHealPerSecond = Config.Bind(t, "HealPerSecond", 2f, "Health given each second while it heals.");
             TheresiaDrainPerSecond = Config.Bind(t, "DrainPerSecond", 6f, "Health taken each second once it harms.");
             TheresiaSpin = Config.Bind(t, "DancerSpin", 90f, "How fast the ballerina turns (degrees a second).");
+            TheresiaDrainSpin = Config.Bind(t, "HarmSpinMultiplier", 3f, "Once the tune harms, she turns this many times faster.");
             TheresiaVolume = Config.Bind(t, "Volume", 0.7f, new ConfigDescription("Volume of the tune.", new AcceptableValueRange<float>(0f, 1f)));
 
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));

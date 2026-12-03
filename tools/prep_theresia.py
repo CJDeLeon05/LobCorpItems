@@ -54,8 +54,16 @@ AW = 512
 atlas = Image.new("RGB", (AW, 232 + dancer.size[1]), (0, 0, 0))
 atlas.paste(box, (0, 0))
 atlas.paste(filled(dancer), (0, 232))
+# a square of tutu net for the round tutu (the drawn tutu is only a thin band): its inside, stacked, every other
+# copy flipped so the joins match, beside the ballerina
+band = filled(dancer).crop((30, 188, 170, 212)).filter(ImageFilter.GaussianBlur(1.5))   # 140 x 24, inside its outlines, softened
+TUTU_AT, TUTU_SIZE = (350, 240), 140
+tile = Image.new("RGB", (TUTU_SIZE, TUTU_SIZE))
+for k in range(0, TUTU_SIZE, band.size[1]):
+    tile.paste(band if (k // band.size[1]) % 2 == 0 else band.transpose(Image.FLIP_TOP_BOTTOM), (0, k))
+atlas.paste(tile, TUTU_AT)
 atlas.save(os.path.join(OUT, "atlas.png"))
 from scipy.ndimage import distance_transform_edt
 edt = distance_transform_edt(m).astype(np.float32)   # exact distance to the outline: the half-width of each part
-np.savez(os.path.join(OUT, "dancer.npz"), half=half, dist=edt, mask=m, offset=np.array([0, 232]), atlas=np.array(atlas.size))
+np.savez(os.path.join(OUT, "dancer.npz"), half=half, dist=edt, mask=m, offset=np.array([0, 232]), tutu_at=np.array(TUTU_AT), tutu_size=TUTU_SIZE, atlas=np.array(atlas.size))
 print("dancer", dancer.size, "max half-thickness px %.1f" % half.max(), "atlas", atlas.size)

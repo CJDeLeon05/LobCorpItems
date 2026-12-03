@@ -14,7 +14,7 @@ namespace LobCorpItems
     {
         internal const string LootName = "Valuable Theresia";
         internal const string DisplayName = "Theresia";
-        const string Mesh = "theresia", DancerMesh = "theresia_dancer", Music = "theresia_music";
+        const string Mesh = "theresia", DancerMesh = "theresia_dancer", Music = "theresia_music", MusicFast = "theresia_music_fast";
         const float Size = 1.25f;                        // the model, scaled up in game
         const float DrumHeight = 0.175f, DrumWidth = 0.264f, DrumDepth = 0.24f, DancerHeight = 0.317f;
 
@@ -86,9 +86,11 @@ namespace LobCorpItems
 
             if (!playing) return;
             played += Time.deltaTime;
-            if (dancer) dancer.Rotate(0f, Plugin.TheresiaSpin.Value * Time.deltaTime, 0f, Space.Self);
             bool kind = played < Plugin.TheresiaHealSeconds.Value;
-            if (music) music.pitch = kind ? 1f : 0.94f;      // past its kindness the tune sags a little
+            // past its kindness the tune hurries (the same notes, faster: a time-stretched copy) and she spins faster
+            float spin = Plugin.TheresiaSpin.Value * (kind ? 1f : Plugin.TheresiaDrainSpin.Value);
+            if (dancer) dancer.Rotate(0f, spin * Time.deltaTime, 0f, Space.Self);
+            if (music) Tune(kind ? Music : MusicFast);
 
             if (!SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop()) return;
             var me = PlayerAvatar.instance;
@@ -101,6 +103,17 @@ namespace LobCorpItems
             owed -= n;
             if (kind) me.playerHealth.Heal(n, false);
             else me.playerHealth.Hurt(n, false);
+        }
+
+        /// <summary>Switch to the other recording at the same point in the tune.</summary>
+        void Tune(string name)
+        {
+            if (music.clip && music.clip.name == name) return;
+            var clip = Assets.LoadSound(name);
+            float at = music.clip ? music.time / music.clip.length : 0f;
+            music.clip = clip;
+            music.time = Mathf.Clamp(at * clip.length, 0f, clip.length - 0.05f);
+            if (playing) music.Play();
         }
 
         [PunRPC]
