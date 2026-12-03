@@ -1,7 +1,7 @@
 - **0.7.0**
     - Test build: Backward Clock.
     - Flesh Idol (and the clock) stay upright while held, front toward you, and are lighter in the hands; praying no longer drags the idol into the floor.
-    - One Sin: no wait between confessions.
+    - One Sin: no wait between confessions, but each heals less (5) and takes longer (6 s of kneeling).
     - Fixed the mod not loading since 0.4.0 (two settings sections had an apostrophe in their names).
     - Theresia and You're Bald keep the potion's body but no longer its glass: no glassy shine or see-through tutu, solid knocks, and they don't shatter when dropped. The ballerina's brightness is a setting (DancerBrightness).
 - **0.6.0**

@@ -56,8 +56,8 @@ namespace LobCorpItems
             OneSinValueMax = Config.Bind(s, "ValueMax", 6000, "Highest value. Takes effect after a restart.");
             OneSinHover = Config.Bind(s, "HoverHeight", 1.05f, "How high above the floor his lowest point floats (metres). He is about 1.1 m tall.");
             OneSinRange = Config.Bind(s, "Range", 3f, "How close you must be to confess (metres).");
-            OneSinKneelSeconds = Config.Bind(s, "ConfessSeconds", 2f, "How long you must crouch and look down.");
-            OneSinHeal = Config.Bind(s, "Heal", 20, "Health restored by a confession (stamina is refilled too).");
+            OneSinKneelSeconds = Config.Bind(s, "ConfessSeconds", 6f, "How long you must crouch and look down for each confession; keep kneeling to confess again.");
+            OneSinHeal = Config.Bind(s, "Heal", 5, "Health restored by a confession (stamina is refilled too).");
             OneSinHymnVolume = Config.Bind(s, "HymnVolume", 0.6f, new ConfigDescription("Volume of his hymn.", new AcceptableValueRange<float>(0f, 1f)));
 
             const string r = "The Red Shoes";
