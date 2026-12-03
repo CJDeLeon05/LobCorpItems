@@ -45,7 +45,7 @@ namespace LobCorpItems
         internal static ConfigEntry<bool> ClockSpawns;
         internal static ConfigEntry<int> ClockValueMin, ClockValueMax;
         internal static ConfigEntry<float> ClockChargeSeconds, ClockVolume;
-        internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume;
+        internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume, TheresiaDancerBrightness;
 
         private void Awake()
         {
@@ -82,6 +82,7 @@ namespace LobCorpItems
             TheresiaDrainPerSecond = Config.Bind(t, "DrainPerSecond", 6f, "Health taken each second once it harms.");
             TheresiaSpin = Config.Bind(t, "DancerSpin", 90f, "How fast the ballerina turns (degrees a second).");
             TheresiaDrainSpin = Config.Bind(t, "HarmSpinMultiplier", 3f, "Once the tune harms, she turns this many times faster.");
+            TheresiaDancerBrightness = Config.Bind(t, "DancerBrightness", 0.65f, new ConfigDescription("How bright the ballerina's marble is (1 = as painted; lower if she glares under a flashlight). Takes effect after a restart.", new AcceptableValueRange<float>(0.2f, 1f)));
             TheresiaVolume = Config.Bind(t, "Volume", 0.7f, new ConfigDescription("Volume of the tune.", new AcceptableValueRange<float>(0f, 1f)));
 
             const string b = "Youre Bald";

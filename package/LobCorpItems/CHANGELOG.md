@@ -1,6 +1,7 @@
 - **0.7.0**
     - Test build: Backward Clock.
     - Fixed the mod not loading since 0.4.0 (two settings sections had an apostrophe in their names).
+    - Theresia: the ballerina no longer glares white under a flashlight (new DancerBrightness setting).
 - **0.6.0**
     - Test build: Flesh Idol.
 - **0.5.0**

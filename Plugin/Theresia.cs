@@ -50,6 +50,13 @@ namespace LobCorpItems
             tex.Apply(true);
             var m = Assets.MakeMaterial(baseMat, name, tex, 0.1f);
             if (m.HasProperty("_FresnelAmount")) m.SetFloat("_FresnelAmount", 0f);
+            if (mesh == DancerMesh)
+            {
+                // pale marble under a flashlight blooms to white: tone her down, and no shine at all
+                var tint = new Color(Plugin.TheresiaDancerBrightness.Value, Plugin.TheresiaDancerBrightness.Value, Plugin.TheresiaDancerBrightness.Value, 1f);
+                foreach (var p in new[] { "_BaseColor", "_Color", "_AlbedoColor" }) if (m.HasProperty(p)) m.SetColor(p, tint);
+                foreach (var p in new[] { "_Smoothness", "_Glossiness" }) if (m.HasProperty(p)) m.SetFloat(p, 0f);
+            }
             g.AddComponent<MeshRenderer>().sharedMaterial = m;
             return g;
         }
