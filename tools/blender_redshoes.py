@@ -147,7 +147,7 @@ def uppers(t):
 
 def height(t):
     """Top of the last: instep height back to the heel, sloping smoothly down to the toes."""
-    return INSTEP_H + (TOE_H - INSTEP_H) * smooth(0.45, 0.8, t) - 0.18 * TOE_H * smooth(0.8, 1.0, t)
+    return INSTEP_H + (TOE_H - INSTEP_H) * smooth(0.38, 0.74, t) - 0.18 * TOE_H * smooth(0.8, 1.0, t)
 
 def ends(t):
     """Round the heel and toe off in plan and in profile."""
@@ -170,8 +170,8 @@ def section(theta, wr, wl, h, t):
     vamp = smooth(0.6, 0.8, t)
     ur, ul = uppers(t)
     up = w + ((ur if cx >= 0 else ul) - w) * (1 - vamp)     # half-width at the top of the wall
-    p = 0.22 + 0.6 * vamp                     # small: straight walls; near 1: a round dome
-    if cz >= 0: return up * math.copysign(abs(cx) ** p, cx), h * 0.25 + h * 0.75 * cz ** 0.8
+    p = 0.22 + 0.78 * vamp                    # small: straight walls; 1: a round dome (an ellipse over the toes)
+    if cz >= 0: return up * math.copysign(abs(cx) ** p, cx), h * 0.25 + h * 0.75 * cz ** (0.8 + 0.2 * vamp)
     return math.copysign(abs(cx) ** 0.35, cx) * (w + (up - w) * (1 - abs(cz))), h * 0.25 * (1 - abs(cz) ** 0.5)
 
 def last():
