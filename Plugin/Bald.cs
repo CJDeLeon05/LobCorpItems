@@ -226,6 +226,20 @@ namespace LobCorpItems
         {
             foreach (var p in players) if (p) HeadShine(p, 1.4f);
             Burst(transform, Vector3.up * Radius, 1.6f, 26, 5f, 8f, 12f);
+            // and everyone sees it, wherever they are: a golden flash over the view, a light round them
+            var cam = CameraUtils.Instance ? CameraUtils.Instance.MainCamera : Camera.main;
+            if (cam)
+            {
+                var g = new GameObject("You're Bald Radiance");
+                g.transform.SetParent(cam.transform, false);
+                g.transform.localPosition = Vector3.forward * 0.4f;
+                Particles(g, Glow, 1, 0f, 2.6f, 2.2f);
+                Particles(g, Sparkle, 14, 0.35f, 0.12f, 1.8f);
+                var l = g.AddComponent<Light>();
+                l.type = LightType.Point; l.color = new Color(1f, 0.95f, 0.75f); l.range = 14f; l.intensity = 4f;
+                g.AddComponent<Fade>().light = l;
+                Destroy(g, 3f);
+            }
             Assets.Play(Assets.LoadSound(Sound), transform, Plugin.BaldVolume.Value, 30f);
             Tell.Local("Everyone is bald!");
         }
