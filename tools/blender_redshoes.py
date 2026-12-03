@@ -123,26 +123,17 @@ INSTEP_H = at(0.5, 2) + ROOM
 TOE_H = at(0.78, 2) + ROOM
 print("SIZES ball at %.2f, ball %.3f m, heel %.3f m, instep %.3f m, toes %.3f m" % (BALL_T, 2 * BALL_W, 2 * HEEL_W, INSTEP_H, TOE_H))
 
-SOLE_ROOM = 0.003
-ARCH_IN, ARCH_OUT = 0.14, 0.04   # how far the sole may curve in at the arch (inside, outside), of the smooth width
-
 def sides(t):
-    """The sole's half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside). Up to the ball
-    it is the foot's own footprint (narrow heel, the inside curving in at the arch); past it a smooth round toe."""
-    def smooth_w(t):                                   # heel to ball, no waist at all
-        return HEEL_W + (BALL_W - HEEL_W) * smooth(0.05, BALL_T, t)
-    def foot(t):                                       # the footprint, but never waisted more than ARCH_IN
-        sw = smooth_w(t)
-        if t < 0.3: return sw, sw                     # the heel: a plain round cup
-        u = smooth(0.3, 0.4, t)
-        return (sw * (1 - u) + max(at(t, 3) + SOLE_ROOM, sw * (1 - ARCH_OUT)) * u,
-                sw * (1 - u) + max(at(t, 4) + SOLE_ROOM, sw * (1 - ARCH_IN)) * u)
-    if t <= BALL_T: return foot(t)
-    o, i = foot(BALL_T)
-    w = (o + i) / 2
-    u = smooth(BALL_T, BALL_T + 0.12, t)
-    k = 1 - 0.22 * smooth(BALL_T, 1.0, t)
-    return (o * (1 - u) + w * 0.97 * u) * k, (i * (1 - u) + w * 1.03 * u) * k
+    """The sole's half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside). A footprint,
+    drawn: a narrow round heel; the outside runs nearly straight out to the little toe's joint; the inside curves in
+    at the arch, then swells to the big toe's joint, further forward; the toe slants back from the big toe."""
+    heel = HEEL_W * 0.8
+    out = heel + (BALL_W * 0.95 - heel) * smooth(0.18, 0.62, t)
+    out *= 1 - 0.42 * smooth(0.62, 1.0, t) ** 1.2
+    inn = heel + (BALL_W * 1.06 - heel) * smooth(0.18, 0.72, t)
+    inn -= 0.013 * math.exp(-((t - 0.42) / 0.13) ** 2)           # the arch
+    inn *= 1 - 0.12 * smooth(0.72, 1.0, t)
+    return out, inn
 
 FLARE = 0.004    # the walls lean out this far by the top edge, so the opening is wide
 
@@ -181,7 +172,7 @@ def last():
     N, R = 110, 64
     rings = []
     for i in range(N + 1):
-        t = i / N
+        t = 0.5 - 0.5 * math.cos(math.pi * i / N)     # rings packed closer at the round heel and toe
         y = (t - 0.5) * L
         (wr, wl), h, e = sides(t), height(t), ends(t)
         zc = h * 0.3
@@ -231,7 +222,7 @@ def slab(name, z0, z1, scale, m, t0=0.0, t1=1.0):
     bm = bmesh.new(); N = 48
     top, bot = [], []
     for i in range(N + 1):
-        t = t0 + (t1 - t0) * i / N
+        t = t0 + (t1 - t0) * (0.5 - 0.5 * math.cos(math.pi * i / N))
         y = (t - 0.5) * L; wr, wl = sides(t); e = ends(t) * scale
         wr, wl = max(wr * e, 0.0005), max(wl * e, 0.0005)
         top.append((bm.verts.new((wr, y, z1)), bm.verts.new((-wl, y, z1))))
