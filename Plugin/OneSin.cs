@@ -146,7 +146,6 @@ namespace LobCorpItems
 
         // ------------------------------------------------------------------ confession (each player's own game)
 
-        static float nextConfession;      // this player's cooldown, shared by every One Sin
         float kneeling;
 
         void Update()
@@ -161,12 +160,11 @@ namespace LobCorpItems
             bool confessing = me && pc && cam && !me.isDisabled && !me.isTumbling && pc.Crouching
                               && cam.transform.forward.y < -0.6f                      // looking down, about 37 degrees or more
                               && Near(me.transform.position);
-            if (!confessing || Time.time < nextConfession) { kneeling = 0f; return; }
+            if (!confessing) { kneeling = 0f; return; }
 
             kneeling += Time.deltaTime;
             if (kneeling < Plugin.OneSinKneelSeconds.Value) return;
             kneeling = 0f;
-            nextConfession = Time.time + Plugin.OneSinCooldown.Value;
 
             if (me.playerHealth) me.playerHealth.Heal(Plugin.OneSinHeal.Value, true);   // our own player: no RPC needed
             pc.EnergyCurrent = pc.EnergyStart;

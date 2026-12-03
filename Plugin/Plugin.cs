@@ -18,7 +18,7 @@ namespace LobCorpItems
         internal static ConfigEntry<bool> OneSinSpawns;
         internal static ConfigEntry<int> OneSinValueMin, OneSinValueMax;
         internal static ConfigEntry<float> OneSinHover;
-        internal static ConfigEntry<float> OneSinRange, OneSinKneelSeconds, OneSinCooldown;
+        internal static ConfigEntry<float> OneSinRange, OneSinKneelSeconds;
         internal static ConfigEntry<int> OneSinHeal;
         internal static ConfigEntry<float> OneSinHymnVolume;
 
@@ -58,7 +58,6 @@ namespace LobCorpItems
             OneSinRange = Config.Bind(s, "Range", 3f, "How close you must be to confess (metres).");
             OneSinKneelSeconds = Config.Bind(s, "ConfessSeconds", 2f, "How long you must crouch and look down.");
             OneSinHeal = Config.Bind(s, "Heal", 20, "Health restored by a confession (stamina is refilled too).");
-            OneSinCooldown = Config.Bind(s, "Cooldown", 45f, "Seconds before the same player can confess again.");
             OneSinHymnVolume = Config.Bind(s, "HymnVolume", 0.6f, new ConfigDescription("Volume of his hymn.", new AcceptableValueRange<float>(0f, 1f)));
 
             const string r = "The Red Shoes";

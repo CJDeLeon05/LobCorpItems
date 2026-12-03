@@ -91,6 +91,7 @@ namespace LobCorpItems
             if (grab && grab.grabbedLocal && !praying && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
             Heave();
             Loot.HoldUpright(grab, 8f, 1.5f);
+            HoldUp();
             if (!SemiFunc.RunIsLevel()) { if (praying) EndPrayer(false); return; }
 
             var me = PlayerAvatar.instance;
@@ -201,6 +202,24 @@ namespace LobCorpItems
             float s = Mathf.Sin(heavePhase);
             flesh.localScale = new Vector3(1f + depth * s, 1f + depth * 0.6f * s, 1f + depth * s);
             if (heart && prayerId >= 0) heart.pitch = 1f + Mathf.Min(t / 90f, 1f) * 0.8f;
+        }
+
+        /// <summary>A held thing goes where its holder looks; praying, they look at the floor, and it would be dragged
+        /// into it. Keep the grip up: at the chest while praying, never below the waist otherwise.</summary>
+        void HoldUp()
+        {
+            if (!grab || !grab.grabbed) return;
+            foreach (var g in grab.playerGrabbing)
+            {
+                if (!g || !g.playerAvatar || !g.playerAvatar.localCamera) continue;
+                var cam = g.playerAvatar.localCamera.GetOverrideTransform();
+                if (!cam || cam.up.y < 0.2f) continue;
+                bool kneeling = g.playerAvatar.photonView && g.playerAvatar.photonView.ViewID == prayerId;
+                float lowest = cam.position.y - (kneeling ? 0.3f : 0.7f);
+                float y = g.physGrabPointPullerPosition.y;
+                if (y < lowest) grab.OverrideGrabVerticalPosition(Mathf.Min((lowest - y) / cam.up.y, 2f));
+                break;
+            }
         }
 
         void OnDisable() { if (praying) EndPrayer(false); }

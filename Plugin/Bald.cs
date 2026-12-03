@@ -29,7 +29,8 @@ namespace LobCorpItems
         internal static void BuildAndRegister()
         {
             var go = Loot.CloneValuable(Loot.Small, LootName, out var baseMat, out var box);
-            Loot.Feel(go, "Light", null, null);
+            Loot.LookLike(go, Loot.SolidSmall, ref baseMat);
+            Loot.Feel(go, "Light", "Strong", null);
 
             faceMats = new Material[Faces.Length];
             for (int i = 0; i < Faces.Length; i++)

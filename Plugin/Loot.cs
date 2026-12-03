@@ -7,7 +7,7 @@ namespace LobCorpItems
     /// with its own behaviour and looks stripped and ours put in.</summary>
     internal static class Loot
     {
-        internal static readonly string[] Small = { "Valuables/02 Small/Valuable Museum Car", "Valuables/02 Small/Valuable Wizard Love Potion" };
+        internal static readonly string[] Small = { "Valuables/02 Small/Valuable Wizard Love Potion", "Valuables/02 Small/Valuable Museum Car" };
         internal static readonly string[] Big = { "Valuables/04 Big/Valuable Manor Television", "Valuables/04 Big/Valuable Museum Boombox" };
 
         internal static GameObject Holder(string name)
@@ -69,6 +69,19 @@ namespace LobCorpItems
             }
             else box.transform.SetParent(go.transform, false);
             return go;
+        }
+
+        /// <summary>The potion is glass: small loot keeps its body (collider, physics) but takes the look and the knocks
+        /// of a solid small valuable instead.</summary>
+        internal const string SolidSmall = "Valuables/02 Small/Valuable Museum Car";
+        internal static void LookLike(GameObject go, string path, ref Material baseMat)
+        {
+            var src = Resources.Load<GameObject>(path);
+            if (!src) { Plugin.Log.LogWarning($"{go.name}: no \"{path}\" to borrow a look from."); return; }
+            foreach (var r in src.GetComponentsInChildren<MeshRenderer>(true))
+                if (r.sharedMaterial && r.sharedMaterial.renderQueue < 2500) { baseMat = r.sharedMaterial; break; }
+            var from = src.GetComponent<ValuableObject>(); var to = go.GetComponent<ValuableObject>();
+            if (from && to && from.audioPreset) to.audioPreset = from.audioPreset;
         }
 
         internal static void FitBox(BoxCollider box, Bounds b)
