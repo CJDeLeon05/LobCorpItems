@@ -43,7 +43,19 @@ namespace LobCorpItems
         internal static void BuildAndRegister()
         {
             var go = Loot.CloneValuable(Loot.Small, LootName, out var baseMat, out var box);
-            material = Assets.MakeMaterial(baseMat, "Red Shoes", Assets.LoadPalette(Mesh + "_albedo"), 0.65f);
+            var palette = Assets.LoadPalette(Mesh + "_albedo");
+            material = Assets.MakeMaterial(baseMat, "Red Shoes", palette, 0.65f);
+            // Only the red outside is glossy: the dark lining, footbed and sole are matte (under a flashlight the flat
+            // footbed shone like a mirror). REPO's shader multiplies the smoothness by this mask.
+            if (material.HasProperty("_SmoothnessTexture"))
+            {
+                var px = palette.GetPixels32();
+                for (int i = 0; i < px.Length; i++) { byte v = px[i].r > 150 ? (byte)255 : (byte)25; px[i] = new Color32(v, v, v, 255); }
+                var mask = new Texture2D(palette.width, palette.height, TextureFormat.RGBA32, false)
+                    { name = Mesh + "_smoothness", wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+                mask.SetPixels32(px); mask.Apply();
+                material.SetTexture("_SmoothnessTexture", mask);
+            }
 
             var pair = new GameObject("Red Shoes Model") { layer = go.layer };
             pair.transform.SetParent(go.transform, false);
@@ -172,7 +184,8 @@ namespace LobCorpItems
         }
 
         static string hint;
-        static string Hint => hint ??= SemiFunc.InputDisplayReplaceTags(DisplayName + "  [interact] put them on");
+        /// <summary>"Red Shoes [E]": the game's own label for a thing you can use (as in SCPItems), with the player's own key.</summary>
+        static string Hint => hint ??= DisplayName + " <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         /// <summary>Host: a player holding them asked to put them on.</summary>
         [PunRPC]
