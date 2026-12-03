@@ -1,0 +1,40 @@
+using HarmonyLib;
+using UnityEngine;
+
+namespace LobCorpItems
+{
+    [HarmonyPatch]
+    internal static class Patches
+    {
+        /// <summary>While one of our messages is up, nothing else may replace it: a held item's name tag asks for the
+        /// same text box every frame.</summary>
+        [HarmonyPatch(typeof(ItemInfoUI), nameof(ItemInfoUI.ItemInfoText))]
+        [HarmonyPrefix]
+        static bool HoldToldText(string message)
+        {
+            var now = Tell.ShowingNow;
+            return now == null || message == now;
+        }
+    }
+
+    /// <summary>A short message on this player's screen, in the game's item text box, kept up for a few seconds.</summary>
+    internal static class Tell
+    {
+        static string showing; static float until;
+        internal static string ShowingNow => showing != null && Time.time < until ? showing : null;
+
+        internal static void Local(string text, float seconds = 3f)
+        {
+            if (!ItemInfoUI.instance) return;
+            showing = text; until = Time.time + seconds;
+            ItemInfoUI.instance.ItemInfoText(null, text);
+        }
+
+        /// <summary>Every frame: the text box fades unless it's asked again.</summary>
+        internal static void Tick()
+        {
+            var now = ShowingNow;
+            if (now != null && ItemInfoUI.instance) ItemInfoUI.instance.ItemInfoText(null, now);
+        }
+    }
+}

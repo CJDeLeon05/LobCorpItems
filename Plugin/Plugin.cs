@@ -1,0 +1,49 @@
+using BepInEx;
+using BepInEx.Configuration;
+using BepInEx.Logging;
+
+namespace LobCorpItems
+{
+    [BepInPlugin(Guid, Name, Version)]
+    [BepInDependency("REPOLib", BepInDependency.DependencyFlags.HardDependency)]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "bigbootyteam.lobcorpitems";
+        public const string Name = "LobCorpItems";
+        public const string Version = "0.1.0";   // keep in sync with manifest.json
+
+        internal static ManualLogSource Log;
+
+        // ---- O-03-03 One Sin and Hundreds of Good Deeds ---------------------------------------------
+        internal static ConfigEntry<bool> OneSinSpawns;
+        internal static ConfigEntry<int> OneSinValueMin, OneSinValueMax;
+        internal static ConfigEntry<float> OneSinHover;
+        internal static ConfigEntry<float> OneSinRange, OneSinKneelSeconds, OneSinCooldown;
+        internal static ConfigEntry<int> OneSinHeal;
+        internal static ConfigEntry<float> OneSinHymnVolume;
+
+        private void Awake()
+        {
+            Log = Logger;
+            const string s = "One Sin and Hundreds of Good Deeds";
+            OneSinSpawns = Config.Bind(s, "SpawnsInLevels", true, "Levels can place him like any other valuable. Takes effect after a restart.");
+            OneSinValueMin = Config.Bind(s, "ValueMin", 4000, "Lowest value. Takes effect after a restart.");
+            OneSinValueMax = Config.Bind(s, "ValueMax", 6000, "Highest value. Takes effect after a restart.");
+            OneSinHover = Config.Bind(s, "HoverHeight", 0.5f, "How high above the floor his lowest point floats (metres). He is about 1.1 m tall.");
+            OneSinRange = Config.Bind(s, "Range", 3f, "How close you must be to confess (metres).");
+            OneSinKneelSeconds = Config.Bind(s, "ConfessSeconds", 2f, "How long you must crouch and look down.");
+            OneSinHeal = Config.Bind(s, "Heal", 20, "Health restored by a confession (stamina is refilled too).");
+            OneSinCooldown = Config.Bind(s, "Cooldown", 45f, "Seconds before the same player can confess again.");
+            OneSinHymnVolume = Config.Bind(s, "HymnVolume", 0.6f, new ConfigDescription("Volume of his hymn.", new AcceptableValueRange<float>(0f, 1f)));
+
+            new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
+            Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
+        }
+
+        static void Try(string what, System.Action build)
+        {
+            try { build(); }
+            catch (System.Exception e) { Log.LogError($"Could not add {what}: {e}"); }
+        }
+    }
+}

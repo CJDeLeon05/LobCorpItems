@@ -1,0 +1,16 @@
+# Lob Corp Items
+
+Abnormalities from Lobotomy Corporation, turned up in R.E.P.O. as loot to find and haul to extraction.
+
+Values, spawning and most timings can be changed in the config.
+
+## Loot
+
+### One Sin and Hundreds of Good Deeds
+**O-03-03.** A skull on a cross, crowned with thorns, floating in a golden glow and singing to itself. It seems to want to hear something from you.
+
+## Credits
+
+- Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale, made under Project Moon's fan content guidelines.
+- One Sin's skull is built on "Skull" by **Vladimir Petkovic** (CC0), from the Khronos glTF sample assets.
+- Made by bigbootyteam.

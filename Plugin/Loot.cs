@@ -1,0 +1,126 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace LobCorpItems
+{
+    /// <summary>Loot built on a clone of a vanilla valuable (value, durability, physics, audio and networking come along),
+    /// with its own behaviour and looks stripped and ours put in.</summary>
+    internal static class Loot
+    {
+        internal static readonly string[] Big = { "Valuables/04 Big/Valuable Manor Television", "Valuables/04 Big/Valuable Museum Boombox" };
+
+        internal static GameObject Holder(string name)
+        {
+            var holder = new GameObject("LobCorpItems Prefabs " + name);
+            holder.SetActive(false);
+            holder.hideFlags = HideFlags.HideAndDontSave;
+            Object.DontDestroyOnLoad(holder);
+            return holder;
+        }
+
+        internal static GameObject CloneValuable(string[] bases, string name, out Material baseMat, out BoxCollider box)
+        {
+            GameObject source = null;
+            foreach (var path in bases) { source = Resources.Load<GameObject>(path); if (source && source.GetComponent<ValuableObject>()) break; }
+            if (!source) throw new System.Exception("No vanilla valuable to build on (looked for " + string.Join(", ", bases) + ").");
+            var go = Object.Instantiate(source, Holder(name).transform);
+            go.name = name;
+
+            foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
+                if (mb && !(mb is ValuableObject) && mb.GetType().Name.StartsWith("Valuable")) Object.DestroyImmediate(mb);
+            baseMat = null;
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            {
+                if (!baseMat && r is MeshRenderer) baseMat = r.sharedMaterial;
+                r.enabled = false;
+            }
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
+
+            box = null;
+            foreach (var c in go.GetComponentsInChildren<Collider>(true))
+            {
+                if (!box && c is BoxCollider b) { box = b; continue; }
+                c.enabled = false;
+            }
+            if (!box) throw new System.Exception($"\"{source.name}\" has no box collider to reuse.");
+            // Lift the collider onto its own child of the root, so sizes and positions are in the model's space.
+            if (box.gameObject == go)
+            {
+                var child = new GameObject("Valuable Box Collider") { layer = go.layer, tag = go.tag };
+                child.transform.SetParent(go.transform, false);
+                var nb = child.AddComponent<BoxCollider>();
+                nb.sharedMaterial = box.sharedMaterial;
+                box.enabled = false;
+                box = nb;
+            }
+            else box.transform.SetParent(go.transform, false);
+            return go;
+        }
+
+        internal static void FitBox(BoxCollider box, Bounds b)
+        {
+            var t = box.transform;
+            t.localPosition = Vector3.zero; t.localRotation = Quaternion.identity; t.localScale = Vector3.one;
+            box.center = b.center;
+            box.size = b.size;
+        }
+
+        /// <summary>Another box like the first (for a shape one box can't follow).</summary>
+        internal static BoxCollider AddBox(BoxCollider like, Bounds b)
+        {
+            var copy = Object.Instantiate(like.gameObject, like.transform.parent, false);
+            copy.name = like.gameObject.name + " (extra)";
+            var c = copy.GetComponent<BoxCollider>();
+            FitBox(c, b);
+            return c;
+        }
+
+        internal static void SetValue(GameObject go, ValuableVolume.Type volume, int min, int max, string label)
+        {
+            var vo = go.GetComponent<ValuableObject>();
+            vo.volumeType = volume;
+            var value = ScriptableObject.CreateInstance<Value>();
+            value.name = "Value - " + label;
+            value.valueMin = min;
+            value.valueMax = Mathf.Max(min, max);
+            Object.DontDestroyOnLoad(value);
+            vo.valuePreset = value;
+        }
+
+        static Dictionary<string, Object> presets;
+
+        /// <summary>Weight, toughness and impact sounds from the game's own presets, by name: mass "Light" .. "Medium" ..
+        /// "Heavy" .. "Very Heavy"; durability "Weak" .. "Default" .. "Strong+"; null keeps the base valuable's.</summary>
+        internal static void Feel(GameObject go, string mass, string durability, string sound)
+        {
+            var v = go.GetComponent<ValuableObject>();
+            if (!v) return;
+            if (presets == null)
+            {
+                presets = new Dictionary<string, Object>();
+                Resources.LoadAll<GameObject>("Valuables");
+                foreach (var o in Resources.FindObjectsOfTypeAll<PhysAttribute>()) presets["PhysAttribute " + o.name.Replace("PhysAttribute ", "")] = o;
+                foreach (var o in Resources.FindObjectsOfTypeAll<Durability>()) presets["Durability " + o.name.Replace("Durability ", "").Trim()] = o;
+                foreach (var o in Resources.FindObjectsOfTypeAll<PhysAudio>()) presets["PhysAudio " + o.name.Replace("PhysAudio - ", "")] = o;
+            }
+            T Find<T>(string key) where T : Object
+            {
+                if (presets.TryGetValue(key, out var o) && o is T t) return t;
+                Plugin.Log.LogWarning($"{go.name}: no vanilla preset \"{key}\" (kept the base valuable's).");
+                return null;
+            }
+            if (mass != null) { var m = Find<PhysAttribute>("PhysAttribute " + mass); if (m) v.physAttributePreset = m; }
+            if (durability != null) { var d = Find<Durability>("Durability " + durability); if (d) v.durabilityPreset = d; }
+            if (sound != null) { var a = Find<PhysAudio>("PhysAudio " + sound); if (a) v.audioPreset = a; }
+        }
+
+        internal static PrefabRef Register(GameObject loot, bool inLevels)
+        {
+            var r = inLevels ? REPOLib.Modules.Valuables.RegisterValuable(loot)
+                             : REPOLib.Modules.NetworkPrefabs.RegisterNetworkPrefab("Valuables/" + loot.name, loot);
+            if (r == null) throw new System.Exception($"REPOLib refused to register {loot.name}.");
+            Plugin.Log.LogInfo("Registered " + loot.name + (inLevels ? " (level loot)." : " (spawned only)."));
+            return r;
+        }
+    }
+}

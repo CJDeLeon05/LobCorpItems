@@ -1,0 +1,7 @@
+Plugin/bin/
+Plugin/obj/
+*.user
+.vs/
+package/LobCorpItems/plugins/*.dll
+dist/
+docs/preview/*.blend1
