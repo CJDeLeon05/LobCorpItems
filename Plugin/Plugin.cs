@@ -77,7 +77,7 @@ namespace LobCorpItems
             BaldSpawns = Config.Bind(b, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
             BaldValueMin = Config.Bind(b, "ValueMin", 800, "Lowest value. Takes effect after a restart.");
             BaldValueMax = Config.Bind(b, "ValueMax", 1600, "Highest value. Takes effect after a restart.");
-            BaldRange = Config.Bind(b, "Range", 4f, "How close a player with hair (a hat, or anything on the top of the head) must be for it to start on them (metres).");
+            BaldRange = Config.Bind(b, "TouchRange", 0.35f, "How close a player with hair (a hat, or anything on the top of the head) must come, all but touching it, for it to start on them (metres from its surface).");
             BaldSeconds = Config.Bind(b, "SecondsToBald", 5f, "How long near it, with hair, before the hair is gone. It really comes off your saved cosmetics.");
             BaldHover = Config.Bind(b, "Hover", 1.1f, "How high it floats above the floor (metres).");
             BaldVolume = Config.Bind(b, "Volume", 0.8f, new ConfigDescription("Volume of its sound.", new AcceptableValueRange<float>(0f, 1f)));

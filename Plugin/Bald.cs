@@ -106,20 +106,41 @@ namespace LobCorpItems
             Tell.Local("You're bald!");
         }
 
+        /// <summary>Close enough to touch: measured to the nearest part of the player, feet to the top of the head.</summary>
         bool Near(PlayerAvatar p)
         {
-            float r = Plugin.BaldRange.Value;
-            return (p.transform.position - Middle).sqrMagnitude < r * r;
+            if (!p) return false;
+            Vector3 feet = p.transform.position, m = Middle;
+            Vector3 body = new Vector3(feet.x, Mathf.Clamp(m.y, feet.y, feet.y + 1.7f), feet.z);
+            float r = Plugin.BaldRange.Value + Radius;
+            return (body - m).sqrMagnitude < r * r;
         }
 
         Vector3 Middle => model ? model.position + Vector3.up * Radius : transform.position;
 
         static bool Alive(PlayerAvatar p) => p && !p.isDisabled && !p.deadSet;
 
+        static string hint;
+        /// <summary>"Everyone should be Bald. [E]": the game's own label for a thing you can use, with the player's own key.</summary>
+        static string Hint => hint ??= "Everyone should be Bald. <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+
+        float calledUntil, nextCall;
+
         void Update()
         {
-            if (grab && grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, DisplayName);
+            Tell.Tick();
+            if (grab && grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
             if (!SemiFunc.RunIsLevel()) return;
+
+            // held, it can call for it: everyone, everywhere, bald
+            if (grab && grab.grabbedLocal && Time.time >= nextCall && PlayerController.instance && PlayerController.instance.InputDisableTimer <= 0f
+                && SemiFunc.InputDown(InputKey.Interact))
+            {
+                nextCall = Time.time + 3f;
+                var view = GetComponent<Photon.Pun.PhotonView>();
+                if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(EveryoneBaldRPC), Photon.Pun.RpcTarget.All);
+                else EveryoneBaldRPC();
+            }
             var players = SemiFunc.PlayerGetList();
             if (players == null) return;
 
@@ -136,7 +157,7 @@ namespace LobCorpItems
             {
                 if (!p) continue;
                 bool hair = HasHair(p);
-                if (started && hadHair.TryGetValue(p, out bool before) && before && !hair && Near(p))
+                if (started && hadHair.TryGetValue(p, out bool before) && before && !hair && (Near(p) || Time.time < calledUntil))
                 {
                     HeadShine(p, 1f);
                     Assets.Play(Assets.LoadSound(Sound), transform, Plugin.BaldVolume.Value, 15f);
@@ -173,6 +194,16 @@ namespace LobCorpItems
             }
         }
 
+        /// <summary>Everyone's game: the call went out. Our own hair goes, wherever we are; every head that loses its hair
+        /// in the next few seconds shines, near it or not.</summary>
+        [Photon.Pun.PunRPC]
+        public void EveryoneBaldRPC()
+        {
+            calledUntil = Time.time + 5f;
+            Burst(transform, Vector3.up * Radius, 0.5f, 10, 1.6f, 4f, 6f);
+            if (MyHair().Count > 0) ShaveMe();
+        }
+
         // ------------------------------------------------------------------ shine
 
         static Transform Head(PlayerAvatar p)
@@ -196,7 +227,7 @@ namespace LobCorpItems
             foreach (var p in players) if (p) HeadShine(p, 1.4f);
             Burst(transform, Vector3.up * Radius, 1.6f, 26, 5f, 8f, 12f);
             Assets.Play(Assets.LoadSound(Sound), transform, Plugin.BaldVolume.Value, 30f);
-            if (Near(PlayerAvatar.instance)) Tell.Local("Everyone is bald!");
+            Tell.Local("Everyone is bald!");
         }
 
         static void Burst(Transform parent, Vector3 local, float spread, int stars, float glowSize, float light, float lightRange)
