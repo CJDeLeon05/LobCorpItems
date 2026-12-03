@@ -260,7 +260,6 @@ namespace LobCorpItems
             public GameObject shoe;
             public Transform anchor;           // the game's attachment point for foot cosmetics
             public Renderer reference;         // the foot's own model, if found: its layer and visibility are copied
-            public Vector3 offset;             // from the anchor to the sole, in the wearer's frame (forward, up, right)
         }
 
         readonly List<Foot> feet = new List<Foot>();
@@ -286,7 +285,9 @@ namespace LobCorpItems
                 foreach (var t in parent.baseMeshes) if (t) meshes.AddRange(t.GetComponentsInChildren<MeshRenderer>(true));
             if (meshes.Count == 0) meshes.AddRange(anchor.GetComponentsInChildren<MeshRenderer>(true));
 
-            Vector3 fwd = Flat(p.transform.forward), right = Vector3.Cross(Vector3.up, fwd);
+            // Measure in the frame of the body you see (it turns on its own, a little behind the player's root).
+            var body = p.playerAvatarVisuals ? p.playerAvatarVisuals.transform : p.transform;
+            Vector3 fwd = Flat(body.forward), right = Vector3.Cross(Vector3.up, fwd);
             float len = 0f, wid = 0f; Vector3 centre = anchor.position; float bottom = anchor.position.y;
             if (meshes.Count > 0)
             {
@@ -321,36 +322,33 @@ namespace LobCorpItems
             float sx = wid * k / ShoeWidth, sz = len * k / ShoeLength;
             shoe.transform.localScale = new Vector3(side * sx, Mathf.Min(sx, sz), sz);
 
-            // Remember where the sole sits relative to the anchor, in the wearer's frame, so it follows the foot.
-            Vector3 d = centre - anchor.position;
-            var foot = new Foot
-            {
-                shoe = shoe, anchor = anchor, reference = meshes.Count > 0 ? meshes[0] : null,
-                offset = new Vector3(Vector3.Dot(d, right), d.y, Vector3.Dot(d, fwd)),
-            };
+            // Put it on the foot, then hang it on the foot's attachment point, so it moves (and casts its shadow) with
+            // the foot itself, exactly as the game's own foot cosmetics do.
+            shoe.transform.SetPositionAndRotation(centre, Quaternion.LookRotation(fwd));
+            shoe.transform.SetParent(anchor, true);
+            var foot = new Foot { shoe = shoe, anchor = anchor, reference = meshes.Count > 0 ? meshes[0] : null };
             feet.Add(foot);
             Plugin.Log.LogInfo($"Red Shoes on {p.name} {type}: anchor \"{anchor.name}\", {meshes.Count} foot meshes, foot {len:F3} x {wid:F3} m, shoe scale {shoe.transform.localScale}.");
-            Place(foot);
+            Show(foot);
         }
 
         void LateUpdate()
         {
             if (!wearer) return;
-            foreach (var f in feet) Place(f);
+            foreach (var f in feet) Show(f);
         }
 
-        void Place(Foot f)
+        /// <summary>Seen as the foot is: hidden when the game hides it, shadow-only when the foot is (your own feet in
+        /// first person), on the foot's layer.</summary>
+        void Show(Foot f)
         {
             if (!f.shoe) return;
-            if (!f.anchor) { f.shoe.SetActive(false); return; }
-            Vector3 fwd = Flat(wearer.transform.forward), right = Vector3.Cross(Vector3.up, fwd);
-            f.shoe.transform.SetPositionAndRotation(
-                f.anchor.position + right * f.offset.x + Vector3.up * f.offset.y + fwd * f.offset.z,
-                Quaternion.LookRotation(fwd));
-            // Seen as the foot is: hidden when the game hides it (your own feet in first person, a dead player).
-            bool show = f.reference ? f.reference.enabled && f.reference.gameObject.activeInHierarchy : f.anchor.gameObject.activeInHierarchy;
+            bool show = f.anchor && (f.reference ? f.reference.enabled && f.reference.gameObject.activeInHierarchy : f.anchor.gameObject.activeInHierarchy);
             if (f.shoe.activeSelf != show) f.shoe.SetActive(show);
-            if (f.reference) f.shoe.layer = f.reference.gameObject.layer;
+            if (!show || !f.reference) return;
+            f.shoe.layer = f.reference.gameObject.layer;
+            var r = f.shoe.GetComponent<MeshRenderer>();
+            if (r && r.shadowCastingMode != f.reference.shadowCastingMode) r.shadowCastingMode = f.reference.shadowCastingMode;
         }
     }
 }
