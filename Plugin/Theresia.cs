@@ -21,7 +21,7 @@ namespace LobCorpItems
         internal static void BuildAndRegister()
         {
             var go = Loot.CloneValuable(Loot.Small, LootName, out var baseMat, out var box);
-            Loot.Feel(go, "Light", null, null);
+            Loot.Feel(go, "Light", "Strong", null);
 
             var model = new GameObject("Theresia Model") { layer = go.layer };
             model.transform.SetParent(go.transform, false);

@@ -7,7 +7,7 @@ namespace LobCorpItems
     /// with its own behaviour and looks stripped and ours put in.</summary>
     internal static class Loot
     {
-        internal static readonly string[] Small = { "Valuables/02 Small/Valuable Wizard Love Potion", "Valuables/02 Small/Valuable Museum Car" };
+        internal static readonly string[] Small = { "Valuables/02 Small/Valuable Museum Car", "Valuables/02 Small/Valuable Wizard Love Potion" };
         internal static readonly string[] Big = { "Valuables/04 Big/Valuable Manor Television", "Valuables/04 Big/Valuable Museum Boombox" };
 
         internal static GameObject Holder(string name)
@@ -27,7 +27,12 @@ namespace LobCorpItems
         internal static GameObject CloneValuable(string[] bases, string name, out Material baseMat, out BoxCollider box)
         {
             GameObject source = null;
-            foreach (var path in bases) { source = Resources.Load<GameObject>(path); if (source && source.GetComponent<ValuableObject>()) break; }
+            foreach (var path in bases)
+            {
+                source = Resources.Load<GameObject>(path);
+                if (source && source.GetComponent<ValuableObject>() && source.GetComponentInChildren<BoxCollider>(true)) break;
+                source = null;
+            }
             if (!source) throw new System.Exception("No vanilla valuable to build on (looked for " + string.Join(", ", bases) + ").");
             var go = Object.Instantiate(source, Holder(name).transform);
             go.name = name;
