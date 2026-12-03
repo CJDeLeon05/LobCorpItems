@@ -138,6 +138,7 @@ namespace LobCorpItems
         void Update()
         {
             Tell.Tick();
+            Loot.HoldUpright(grab, 6f);
             bool dead = spent || Fate.ThisLevel;
             if (grab && grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null && !charging)
                 ItemInfoUI.instance.ItemInfoText(null, dead ? "It has stopped." : Hint(turned));

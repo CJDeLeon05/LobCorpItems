@@ -90,6 +90,7 @@ namespace LobCorpItems
             Tell.Tick();
             if (grab && grab.grabbedLocal && !praying && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
             Heave();
+            Loot.HoldUpright(grab, 8f, 1.5f);
             if (!SemiFunc.RunIsLevel()) { if (praying) EndPrayer(false); return; }
 
             var me = PlayerAvatar.instance;

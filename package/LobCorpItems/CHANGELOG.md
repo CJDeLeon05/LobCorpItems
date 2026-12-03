@@ -1,5 +1,6 @@
 - **0.7.0**
     - Test build: Backward Clock.
+    - Flesh Idol (and the clock) stay upright while held, front toward you, and are lighter in the hands.
     - Fixed the mod not loading since 0.4.0 (two settings sections had an apostrophe in their names).
     - Theresia and You're Bald are built on a sturdier, solid base: no more glassy shine or see-through tutu, and Theresia no longer shatters when dropped. The ballerina's brightness is a setting (DancerBrightness).
 - **0.6.0**

@@ -136,5 +136,30 @@ namespace LobCorpItems
             Plugin.Log.LogInfo("Registered " + loot.name + (inLevels ? " (level loot)." : " (spawned only)."));
             return r;
         }
+
+        /// <summary>Every frame while held: each holder's grip aims to keep it standing upright, its front toward them,
+        /// however they look up or down (as REPO's guns hold their aim). Turning it by hand still works.</summary>
+        internal static void HoldUpright(PhysGrabObject pgo, float torque = 6f, float massWhileHeld = -1f)
+        {
+            if (!pgo || !pgo.grabbed) return;
+            bool turning = false;
+            foreach (var g in pgo.playerGrabbing)
+            {
+                if (!g || !g.playerAvatar || !g.playerAvatar.localCamera) continue;
+                if (g.isRotating) { turning = true; continue; }
+                var cam = g.playerAvatar.localCamera.GetOverrideTransform();
+                if (!cam) continue;
+                Vector3 f = cam.forward; f.y = 0f;
+                if (f.sqrMagnitude < 0.001f) f = cam.up;
+                f.y = 0f; f = -f.normalized;
+                // the grip's target is in the holder's camera space, after their own turning of it
+                var back = Quaternion.Inverse(g.physRotation);
+                g.cameraRelativeGrabbedForward = back * cam.InverseTransformDirection(f);
+                g.cameraRelativeGrabbedUp = back * cam.InverseTransformDirection(Vector3.up);
+            }
+            pgo.OverrideTorqueStrength(turning ? 2f : torque);
+            pgo.OverrideAngularDrag(20f);
+            if (massWhileHeld > 0f) pgo.OverrideMass(massWhileHeld);
+        }
     }
 }
