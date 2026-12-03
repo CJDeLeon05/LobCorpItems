@@ -82,19 +82,26 @@ def measure_foot(path, n=80):
             x = lo + (hi - lo) * (j + 0.5) / 11
             hit = tree.ray_cast(Vector((x, y0 + 50, z)), Vector((0, -1, 0)))
             if hit[0]: top = max(top or -1e9, hit[0].y - y0)
-        out.append([(xp or 0) * k, (xn or 0) * k, (top or 0) * k])
+        fp = fn = None                                  # the footprint: widths right at the ground
+        for hm in (0.003, 0.007):
+            y = y0 + hm / k
+            h1 = tree.ray_cast(Vector((xc + 50, y, z)), Vector((-1, 0, 0)))
+            h2 = tree.ray_cast(Vector((xc - 50, y, z)), Vector((1, 0, 0)))
+            if h1[0]: fp = max(fp or -1e9, h1[0].x - xc)
+            if h2[0]: fn = max(fn or -1e9, xc - h2[0].x)
+        out.append([(xp or 0) * k, (xn or 0) * k, (top or 0) * k, (fp or 0) * k, (fn or 0) * k])
     # inner/outer: the big toe's side is the inside of the shoe
-    prof = [(o[1], o[0], o[2]) if inner > 0 else (o[0], o[1], o[2]) for o in out]   # (outer, inner, top)
+    prof = [(o[1], o[0], o[2], o[4], o[3]) if inner > 0 else tuple(o) for o in out]   # (outer, inner, top, outer, inner at the ground)
     # The ankle: from the instep back, the shoe's top doesn't follow the leg up.
     cap = prof[int(n * 0.5)][2]
-    prof = [(a, b, min(c, cap) if i < n * 0.5 else c) for i, (a, b, c) in enumerate(prof)]
+    prof = [(p[0], p[1], min(p[2], cap) if i < n * 0.5 else p[2], p[3], p[4]) for i, p in enumerate(prof)]
     # Smooth, and keep the very ends from collapsing (the round-off below does that).
-    def avg(col):
+    def avg(col, r=2):
         vals = [p[col] for p in prof]
         mx = max(vals)
         vals = [max(v, 0.3 * mx) for v in vals]
-        return [sum(vals[max(0, i - 2):i + 3]) / len(vals[max(0, i - 2):i + 3]) for i in range(n)]
-    prof = list(zip(avg(0), avg(1), avg(2)))
+        return [sum(vals[max(0, i - r):i + r + 1]) / len(vals[max(0, i - r):i + r + 1]) for i in range(n)]
+    prof = list(zip(avg(0), avg(1), avg(2), avg(3, 4), avg(4, 4)))
     print("FOOT inner side %s, scale %.4f m/unit, widest %.3f m, instep %.3f m, toes %.3f m" % (
         "+x" if inner > 0 else "-x", k, max(p[0] + p[1] for p in prof), cap, prof[int(n * 0.85)][2]))
     return prof
@@ -111,17 +118,33 @@ ROOM = 0.005
 _tot = [p[0] + p[1] for p in PROFILE]
 BALL_T = min((max(range(len(_tot)), key=lambda i: _tot[i]) + 0.5) / len(_tot), 0.68)   # where the foot is widest (spread toes aside)
 BALL_W = max(_tot) / 2 + ROOM                                                    # half-width there
-HEEL_W = at(0.15, 0) / 2 + at(0.15, 1) / 2 + ROOM
+HEEL_W = (at(0.15, 0) / 2 + at(0.15, 1) / 2) * 0.9 + ROOM
 INSTEP_H = at(0.5, 2) + ROOM
 TOE_H = at(0.78, 2) + ROOM
 print("SIZES ball at %.2f, ball %.3f m, heel %.3f m, instep %.3f m, toes %.3f m" % (BALL_T, 2 * BALL_W, 2 * HEEL_W, INSTEP_H, TOE_H))
 
+SOLE_ROOM = 0.003
+ARCH_IN, ARCH_OUT = 0.14, 0.04   # how far the sole may curve in at the arch (inside, outside), of the smooth width
+
 def sides(t):
-    """Half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside). Heel to ball a smooth
-    widening, then a round toe box; a touch fuller on the big toe's side."""
-    w = HEEL_W + (BALL_W - HEEL_W) * smooth(0.05, BALL_T, t)
-    w *= 1 - 0.22 * smooth(BALL_T, 1.0, t)
-    return w * 0.97, w * 1.03
+    """The sole's half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside). Up to the ball
+    it is the foot's own footprint (narrow heel, the inside curving in at the arch); past it a smooth round toe."""
+    def smooth_w(t):                                   # heel to ball, no waist at all
+        return HEEL_W + (BALL_W - HEEL_W) * smooth(0.05, BALL_T, t)
+    def foot(t):                                       # the footprint, but never waisted more than ARCH_IN
+        sw = smooth_w(t)
+        if t < 0.3: return sw, sw                     # the heel: a plain round cup
+        u = smooth(0.3, 0.4, t)
+        return (sw * (1 - u) + max(at(t, 3) + SOLE_ROOM, sw * (1 - ARCH_OUT)) * u,
+                sw * (1 - u) + max(at(t, 4) + SOLE_ROOM, sw * (1 - ARCH_IN)) * u)
+    if t <= BALL_T: return foot(t)
+    o, i = foot(BALL_T)
+    w = (o + i) / 2
+    u = smooth(BALL_T, BALL_T + 0.12, t)
+    k = 1 - 0.22 * smooth(BALL_T, 1.0, t)
+    return (o * (1 - u) + w * 0.97 * u) * k, (i * (1 - u) + w * 1.03 * u) * k
+
+FLARE = 0.004    # the walls lean out this far by the top edge, so the opening is wide
 
 def height(t):
     """Top of the last: instep height back to the heel, sloping smoothly down to the toes."""
@@ -130,7 +153,7 @@ def height(t):
 def ends(t):
     """Round the heel and toe off in plan and in profile."""
     e = 1.0
-    if t < 0.07: e = math.sqrt(max(0.0, 1 - ((0.07 - t) / 0.07) ** 2))
+    if t < 0.13: e = math.sqrt(max(0.0, 1 - ((0.13 - t) / 0.13) ** 2))
     if t > 0.83: e = math.sqrt(max(0.0, 1 - ((t - 0.83) / 0.17) ** 2))
     return e
 
@@ -139,13 +162,17 @@ def topline(t):
     and a short vamp that only covers the toes, its edge a deep U."""
     return 0.03 + 0.009 * (1 - smooth(0.0, 0.4, t)) + 0.1 * smooth(0.62, 0.84, t)
 
-def section(theta, wr, wl, h):
-    """The last's cross-section, theta 0 at the top centre round to pi at the bottom: a dome on a flat, boxy sole.
-    wr is the half-width on the +x side, wl on the -x side."""
+def section(theta, wr, wl, h, t):
+    """The cross-section, theta 0 at the top centre round to pi at the bottom. A flat sole the width of the footprint;
+    where the shoe is open, walls that rise straight and lean a little out (a U); over the toes, a dome.
+    wr is the sole's half-width on the +x side, wl on the -x side."""
     cx, cz = math.sin(theta), math.cos(theta)
     w = wr if cx >= 0 else wl
-    if cz >= 0: return w * cx, h * 0.25 + h * 0.75 * cz ** 0.8
-    return w * math.copysign(abs(cx) ** 0.35, cx), h * 0.25 * (1 - abs(cz) ** 0.5)
+    vamp = smooth(0.6, 0.8, t)
+    up = w + FLARE * (1 - vamp)               # half-width at the top of the wall
+    p = 0.22 + 0.6 * vamp                     # small: straight walls; near 1: a round dome
+    if cz >= 0: return up * math.copysign(abs(cx) ** p, cx), h * 0.25 + h * 0.75 * cz ** 0.8
+    return math.copysign(abs(cx) ** 0.35, cx) * (w + (up - w) * (1 - abs(cz))), h * 0.25 * (1 - abs(cz) ** 0.5)
 
 def last():
     """A foot-shaped shell. Each ring is an arc from the opening's edge on one side, under the sole, up to the edge on
@@ -164,13 +191,13 @@ def last():
             lo, hi = 0.0, math.pi
             for _ in range(40):
                 mid = (lo + hi) / 2
-                if section(mid, wr, wl, h)[1] > top: lo = mid
+                if section(mid, wr, wl, h, t)[1] > top: lo = mid
                 else: hi = mid
             th0 = lo
         ring = []
         for j in range(R + 1):
             th = th0 + (2 * math.pi - 2 * th0) * j / R
-            x, z = section(th, wr, wl, h)
+            x, z = section(th, wr, wl, h, t)
             # the heel is a straight back (rounded in plan only); the toe rounds off in profile too
             ring.append(bm.verts.new((x * e, y, z if t < 0.5 else zc + (z - zc) * e)))
         rings.append(ring)
