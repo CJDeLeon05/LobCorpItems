@@ -15,7 +15,7 @@ namespace LobCorpItems
     internal class RedShoes : MonoBehaviour
     {
         internal const string LootName = "Valuable Red Shoes";
-        internal const string DisplayName = "The Red Shoes";
+        internal const string DisplayName = "Red Shoes";
         const string Mesh = "redshoe";
         const float ShoeLength = 0.24f, ShoeWidth = 0.102f;    // the model, in metres
 
@@ -96,8 +96,10 @@ namespace LobCorpItems
 
         void Send(string rpc, params object[] args)
         {
-            if (GameManager.Multiplayer() && view) view.RPC(rpc, rpc == nameof(SeenRPC) ? RpcTarget.MasterClient : RpcTarget.All, args);
+            bool toHost = rpc == nameof(SeenRPC) || rpc == nameof(PutOnRPC);
+            if (GameManager.Multiplayer() && view) view.RPC(rpc, toHost ? RpcTarget.MasterClient : RpcTarget.All, args);
             else if (rpc == nameof(WearRPC)) WearRPC((int)args[0]);
+            else if (rpc == nameof(PutOnRPC)) PutOnRPC((int)args[0]);
             else if (rpc == nameof(SeenRPC)) SeenRPC((int)args[0]);
             else TakeOffRPC();
         }
@@ -108,7 +110,11 @@ namespace LobCorpItems
             if (!grab) return;
             if (!wearer)
             {
-                if (grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, DisplayName);
+                if (grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
+                // Holding them, you can just put them on.
+                if (grab.grabbedLocal && SemiFunc.RunIsLevel() && PlayerAvatar.instance && PlayerAvatar.instance.photonView
+                    && PlayerController.instance && PlayerController.instance.InputDisableTimer <= 0f && SemiFunc.InputDown(InputKey.Interact))
+                    Send(nameof(PutOnRPC), PlayerAvatar.instance.photonView.ViewID);
                 if (!SemiFunc.RunIsLevel()) return;
                 Look();
                 if (IsHost) Choose();
@@ -163,6 +169,18 @@ namespace LobCorpItems
             }
             if (pick.Count == 0) { chooseIn = 2f; return; }                        // all of them dead: wait for someone
             Send(nameof(WearRPC), pick[Random.Range(0, pick.Count)].photonView.ViewID);
+        }
+
+        static string hint;
+        static string Hint => hint ??= SemiFunc.InputDisplayReplaceTags(DisplayName + "  [interact] put them on");
+
+        /// <summary>Host: a player holding them asked to put them on.</summary>
+        [PunRPC]
+        public void PutOnRPC(int playerViewID, PhotonMessageInfo info = default)
+        {
+            if (!IsHost || wearer) return;
+            var p = SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID);
+            if (p && !p.isDisabled && p.photonView) Send(nameof(WearRPC), playerViewID);
         }
 
         [PunRPC]
