@@ -18,10 +18,13 @@ Values, spawning and most timings can be changed in the config.
 ### You're Bald...
 **ZAYIN.** A floating orb with a cheerful face and a dream: a world without hair. Keep calm and go bald. (What it takes off your head comes off your saved outfit too.)
 
+### Don't Touch Me
+**O-05-47.** A yellow box with a big red button. Nobody knows what happens when it's pressed. It is worth nothing, and it is not loot; it just turns up sometimes. Whatever you do, don't press it.
+
 ## Credits
 
 - Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale, made under Project Moon's fan content guidelines.
 - The Red Shoes are shaped round "Human Foot 3D Model" by **byzmod3d** (CC0), from OpenGameArt.
-- Theresia's look and tune come from Lobotomy Corporation's own art and music, as do You're Bald's faces and sound.
+- Theresia's look and tune come from Lobotomy Corporation's own art and music, as do You're Bald's faces and sound and Don't Touch Me's box.
 - One Sin's skull is built on "Skull" by **Vladimir Petkovic** (CC0), from the Khronos glTF sample assets.
 - Made by bigbootyteam.

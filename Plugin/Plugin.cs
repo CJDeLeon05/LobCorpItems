@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.4.0";   // keep in sync with manifest.json
+        public const string Version = "0.5.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -34,6 +34,9 @@ namespace LobCorpItems
         internal static ConfigEntry<bool> BaldSpawns;
         internal static ConfigEntry<int> BaldValueMin, BaldValueMax;
         internal static ConfigEntry<float> BaldRange, BaldSeconds, BaldHover, BaldVolume;
+        // ---- O-05-47 Don't Touch Me ---------------------------------------------------------------
+        internal static ConfigEntry<float> DtmChance;
+        internal static ConfigEntry<int> DtmBlastSpots, DtmBlastDamage;
         internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume;
 
         private void Awake()
@@ -82,11 +85,17 @@ namespace LobCorpItems
             BaldHover = Config.Bind(b, "Hover", 1.1f, "How high it floats above the floor (metres).");
             BaldVolume = Config.Bind(b, "Volume", 0.8f, new ConfigDescription("Volume of its sound.", new AcceptableValueRange<float>(0f, 1f)));
 
+            const string d = "Don't Touch Me";
+            DtmChance = Config.Bind(d, "ChancePerLevel", 0.25f, new ConfigDescription("Chance it turns up in a level (it isn't loot: it takes no valuable's place and is worth nothing).", new AcceptableValueRange<float>(0f, 1f)));
+            DtmBlastSpots = Config.Bind(d, "BlastSpots", 14, "How many places round the level the everywhere-blast also goes off, besides every player and monster.");
+            DtmBlastDamage = Config.Bind(d, "BlastDamage", 75, "Damage its explosions do to players (a grenade does 75).");
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
             Try("Theresia", Theresia.BuildAndRegister);
             Try("You're Bald...", Bald.BuildAndRegister);
+            Try("Don't Touch Me", DontTouchMe.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

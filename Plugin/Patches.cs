@@ -15,6 +15,15 @@ namespace LobCorpItems
             var now = Tell.ShowingNow;
             return now == null || message == now;
         }
+
+        /// <summary>A level is ready: Don't Touch Me may turn up.</summary>
+        [HarmonyPatch(typeof(LevelGenerator), "GenerateDoneApply")]
+        [HarmonyPostfix]
+        static void LevelReady()
+        {
+            try { DontTouchMe.LevelReady(); }
+            catch (System.Exception e) { Plugin.Log.LogError("Don't Touch Me: " + e); }
+        }
     }
 
     /// <summary>A short message on this player's screen, in the game's item text box, kept up for a few seconds.</summary>

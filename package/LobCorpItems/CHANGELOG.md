@@ -1,3 +1,6 @@
+- **0.5.0**
+    - Test build: Don't Touch Me.
+    - You're Bald: takes hair only at a touch; held, it can call for everyone to be bald, and everyone sees it when they are.
 - **0.4.0**
     - Test build: You're Bald...
     - Theresia: a smoother body, carved statue eyes, a pointed nose, ears and a scrunchie; her tune takes a quarter of the space.
