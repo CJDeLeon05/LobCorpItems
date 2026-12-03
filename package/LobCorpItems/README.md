@@ -21,10 +21,13 @@ Values, spawning and most timings can be changed in the config.
 ### Don't Touch Me
 **O-05-47.** A yellow box with a big red button. Nobody knows what happens when it's pressed. It is worth nothing, and it is not loot; it just turns up sometimes. Whatever you do, don't press it.
 
+### Flesh Idol
+**T-09-79.** A cross of old wood, grown over with flesh and scrap metal. Hold it close and pray, and the others will be blessed. But every prayer has its price.
+
 ## Credits
 
 - Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale, made under Project Moon's fan content guidelines.
 - The Red Shoes are shaped round "Human Foot 3D Model" by **byzmod3d** (CC0), from OpenGameArt.
-- Theresia's look and tune come from Lobotomy Corporation's own art and music, as do You're Bald's faces and sound and Don't Touch Me's box.
+- Theresia's look and tune come from Lobotomy Corporation's own art and music, as do You're Bald's faces and sound Don't Touch Me's box and the Flesh Idol's look.
 - One Sin's skull is built on "Skull" by **Vladimir Petkovic** (CC0), from the Khronos glTF sample assets.
 - Made by bigbootyteam.

@@ -162,7 +162,7 @@ namespace LobCorpItems
                     if (mine) { Overlay.Crack(); Assets.Play(Assets.LoadSound(CrackSound), CameraT, 1f, 5f); Tell.Local("Oh no, don't do that."); }
                     break;
                 case Outcome.Die:
-                    if (mine && presser.playerHealth) { Tell.Local("We told you not to touch it."); presser.playerHealth.Hurt(999, false); }
+                    if (mine) { Tell.Local("We told you not to touch it."); presser.PlayerDeath(-1); }
                     break;
                 case Outcome.Explode:
                     Boom(transform.position + Vector3.up * 0.2f, 1.2f);

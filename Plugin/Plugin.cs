@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.5.0";   // keep in sync with manifest.json
+        public const string Version = "0.6.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -37,6 +37,10 @@ namespace LobCorpItems
         // ---- O-05-47 Don't Touch Me ---------------------------------------------------------------
         internal static ConfigEntry<float> DtmChance;
         internal static ConfigEntry<int> DtmBlastSpots, DtmBlastDamage;
+        // ---- T-09-79 Flesh Idol --------------------------------------------------------------------
+        internal static ConfigEntry<bool> IdolSpawns;
+        internal static ConfigEntry<int> IdolValueMin, IdolValueMax;
+        internal static ConfigEntry<float> IdolPrayDamage, IdolHealPerSecond, IdolVolume;
         internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume;
 
         private void Awake()
@@ -90,12 +94,21 @@ namespace LobCorpItems
             DtmBlastSpots = Config.Bind(d, "BlastSpots", 14, "How many places round the level the everywhere-blast also goes off, besides every player and monster.");
             DtmBlastDamage = Config.Bind(d, "BlastDamage", 75, "Damage its explosions do to players (a grenade does 75).");
 
+            const string f = "Flesh Idol";
+            IdolSpawns = Config.Bind(f, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
+            IdolValueMin = Config.Bind(f, "ValueMin", 3000, "Lowest value. Takes effect after a restart.");
+            IdolValueMax = Config.Bind(f, "ValueMax", 6000, "Highest value. Takes effect after a restart.");
+            IdolPrayDamage = Config.Bind(f, "PrayDamagePerSecond", 0.8f, "Health the one praying loses each second (it can kill them).");
+            IdolHealPerSecond = Config.Bind(f, "HealPerSecond", 3f, "Health everyone else gains each second, once the prayer passes 20 seconds.");
+            IdolVolume = Config.Bind(f, "Volume", 0.8f, new ConfigDescription("Volume of its heartbeat.", new AcceptableValueRange<float>(0f, 1f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
             Try("Theresia", Theresia.BuildAndRegister);
             Try("You're Bald...", Bald.BuildAndRegister);
             Try("Don't Touch Me", DontTouchMe.BuildAndRegister);
+            Try("Flesh Idol", FleshIdol.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

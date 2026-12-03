@@ -1,3 +1,5 @@
+- **0.6.0**
+    - Test build: Flesh Idol.
 - **0.5.0**
     - Test build: Don't Touch Me.
     - You're Bald: takes hair only at a touch; held, it can call for everyone to be bald, and everyone sees it when they are.
