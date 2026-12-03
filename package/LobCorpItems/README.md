@@ -15,5 +15,6 @@ Values, spawning and most timings can be changed in the config.
 ## Credits
 
 - Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale, made under Project Moon's fan content guidelines.
+- The Red Shoes are shaped round "Human Foot 3D Model" by **byzmod3d** (CC0), from OpenGameArt.
 - One Sin's skull is built on "Skull" by **Vladimir Petkovic** (CC0), from the Khronos glTF sample assets.
 - Made by bigbootyteam.

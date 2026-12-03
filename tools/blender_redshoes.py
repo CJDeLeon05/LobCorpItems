@@ -1,16 +1,21 @@
 """The Red Shoes (O-04-08): a pair of glossy red ballet flats, round toes, dark inside, as in Lob Corp's art.
 
-    blender -b --factory-startup -P blender_redshoes.py -- [out dir]
+    blender -b --factory-startup -P blender_redshoes.py -- [out dir] [foot.obj]
+
+The shoe is shaped round a real foot ("Human Foot 3D Model" by byzmod3d, CC0, source/foot/pe.obj): its width on
+each side and its height are measured along its length, and the shoe is built over that with a little room.
 
 Builds one right shoe ("RedShoe": toe towards +y, sole on z = 0, metres), renders the pair, saves redshoes.blend.
 A real flat is about 24 cm long; in game the worn shoes are scaled to each player's feet.
 """
 import bpy, bmesh, math, os, sys
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.abspath(argv[0]) if argv else os.path.join(HERE, "..", "docs", "preview")
+FOOT = os.path.abspath(argv[1]) if len(argv) > 1 else os.path.join(HERE, "..", "source", "foot", "pe.obj")
 os.makedirs(OUT, exist_ok=True)
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -35,19 +40,87 @@ M = {
     "floor": mat("floor", (70, 72, 76), 0.9),
 }
 
-L, W, H = 0.24, 0.078, 0.05       # length, widest, tallest (at the heel)
+L = 0.24                # shoe length; the foot inside is 6 mm shorter
+ROOM = 0.003            # leather and a little room round the foot
 
 def smooth(e0, e1, x):
     x = min(max((x - e0) / (e1 - e0), 0.0), 1.0)
     return x * x * (3 - 2 * x)
 
-def width(t):
-    """Half-width along the length, t 0 heel .. 1 toe: a slim heel, the widest at the ball, tapering to the toe."""
-    return W / 2 * (0.68 + 0.32 * math.exp(-((t - 0.64) / 0.2) ** 2)) * (1 - 0.1 * smooth(0.74, 1.0, t))
+def measure_foot(path, n=80):
+    """Profiles of the foot along its length, in metres at shoe scale: (outer half-width, inner half-width, top height)
+    at n stations, heel to toe. The OBJ has y up and the toes towards +z; the big toe's side becomes the shoe's inner side."""
+    V, P = [], []
+    for line in open(path):
+        p = line.split()
+        if not p: continue
+        if p[0] == "v": V.append(Vector([float(x) for x in p[1:4]]))
+        elif p[0] == "f": P.append([int(x.split("/")[0]) - 1 for x in p[1:]])
+    tree = BVHTree.FromPolygons(V, P)
+    zs = [v.z for v in V]; y0 = min(v.y for v in V)
+    z0, z1 = min(zs), max(zs)
+    k = (L - 0.006) / (z1 - z0)                       # foot units -> metres
+    front = [v for v in V if v.z > z1 - 0.12 * (z1 - z0)]
+    big = max(front, key=lambda v: v.z)               # the longest toe is the big toe
+    inner = 1 if big.x > 0 else -1
+    base = [v for v in V if v.y < y0 + 0.05 / k]
+    xc = (min(v.x for v in base) + max(v.x for v in base)) / 2
+    out = []
+    for i in range(n):
+        t = (i + 0.5) / n
+        z = z0 + (t * L - 0.003) / k
+        xp = xn = None
+        for hm in (0.004, 0.01, 0.017, 0.025):        # the widest the foot gets near the ground
+            y = y0 + hm / k
+            h1 = tree.ray_cast(Vector((xc + 50, y, z)), Vector((-1, 0, 0)))
+            h2 = tree.ray_cast(Vector((xc - 50, y, z)), Vector((1, 0, 0)))
+            if h1[0]: xp = max(xp or -1e9, h1[0].x - xc)
+            if h2[0]: xn = max(xn or -1e9, xc - h2[0].x)
+        top = None
+        lo, hi = xc - (xn or 0.5 / k), xc + (xp or 0.5 / k)
+        for j in range(11):
+            x = lo + (hi - lo) * (j + 0.5) / 11
+            hit = tree.ray_cast(Vector((x, y0 + 50, z)), Vector((0, -1, 0)))
+            if hit[0]: top = max(top or -1e9, hit[0].y - y0)
+        out.append([(xp or 0) * k, (xn or 0) * k, (top or 0) * k])
+    # inner/outer: the big toe's side is the inside of the shoe
+    prof = [(o[1], o[0], o[2]) if inner > 0 else (o[0], o[1], o[2]) for o in out]   # (outer, inner, top)
+    # The ankle: from the instep back, the shoe's top doesn't follow the leg up.
+    cap = prof[int(n * 0.5)][2]
+    prof = [(a, b, min(c, cap) if i < n * 0.5 else c) for i, (a, b, c) in enumerate(prof)]
+    # Smooth, and keep the very ends from collapsing (the round-off below does that).
+    def avg(col):
+        vals = [p[col] for p in prof]
+        mx = max(vals)
+        vals = [max(v, 0.3 * mx) for v in vals]
+        return [sum(vals[max(0, i - 2):i + 3]) / len(vals[max(0, i - 2):i + 3]) for i in range(n)]
+    prof = list(zip(avg(0), avg(1), avg(2)))
+    print("FOOT inner side %s, scale %.4f m/unit, widest %.3f m, instep %.3f m, toes %.3f m" % (
+        "+x" if inner > 0 else "-x", k, max(p[0] + p[1] for p in prof), cap, prof[int(n * 0.85)][2]))
+    return prof
+
+PROFILE = measure_foot(FOOT)
+
+def at(t, col):
+    n = len(PROFILE); f = min(max(t * n - 0.5, 0), n - 1.001); i = int(f); u = f - i
+    return PROFILE[i][col] * (1 - u) + PROFILE[i + 1][col] * u
+
+BALL = 0.7     # past the ball the toes would make the toe box lumpy: there the shoe rounds off on its own
+
+def sides(t):
+    """Half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside), foot plus room.
+    Past the ball, a smooth round toe box, a touch fuller on the big toe's side."""
+    if t <= BALL: return at(t, 0) + ROOM, at(t, 1) + ROOM
+    w = (at(BALL, 0) + at(BALL, 1)) / 2 + ROOM
+    k = 1 - 0.12 * smooth(BALL, 1.0, t)
+    o, i = at(BALL, 0) + ROOM, at(BALL, 1) + ROOM
+    u = smooth(BALL, 0.85, t)
+    return (o * (1 - u) + w * 0.96 * u) * k, (i * (1 - u) + w * 1.04 * u) * k
 
 def height(t):
-    """Top of the last: tall at the heel, sloping right down over the toes (a ballet flat sits low)."""
-    return H * (1 - 0.64 * smooth(0.4, 1.0, t))
+    """Top of the last: the foot's own height plus room, sloping smoothly down over the toes."""
+    if t <= BALL: return at(t, 2) + ROOM
+    return (at(BALL, 2) + ROOM) * (1 - 0.42 * smooth(BALL, 1.0, t))
 
 def ends(t):
     """Round the heel and toe off in plan and in profile."""
@@ -59,11 +132,13 @@ def ends(t):
 def topline(t):
     """Faces above this height are cut away. A ballet flat is cut low and long: a heel cup at the back, low sides,
     and a short vamp that only covers the toes, its edge a deep U."""
-    return H * (0.48 + 0.24 * (1 - smooth(0.0, 0.4, t)) + 1.2 * smooth(0.6, 0.84, t))
+    return 0.03 + 0.009 * (1 - smooth(0.0, 0.4, t)) + 0.1 * smooth(0.62, 0.84, t)
 
-def section(theta, w, h):
-    """The last's cross-section, theta 0 at the top centre round to pi at the bottom: a dome on a flat, boxy sole."""
+def section(theta, wr, wl, h):
+    """The last's cross-section, theta 0 at the top centre round to pi at the bottom: a dome on a flat, boxy sole.
+    wr is the half-width on the +x side, wl on the -x side."""
     cx, cz = math.sin(theta), math.cos(theta)
+    w = wr if cx >= 0 else wl
     if cz >= 0: return w * cx, h * 0.25 + h * 0.75 * cz ** 0.8
     return w * math.copysign(abs(cx) ** 0.35, cx), h * 0.25 * (1 - abs(cz) ** 0.5)
 
@@ -76,7 +151,7 @@ def last():
     for i in range(N + 1):
         t = i / N
         y = (t - 0.5) * L
-        w, h, e = width(t), height(t), ends(t)
+        (wr, wl), h, e = sides(t), height(t), ends(t)
         zc = h * 0.3
         top = topline(t)
         if top >= h: th0 = 0.0
@@ -84,13 +159,13 @@ def last():
             lo, hi = 0.0, math.pi
             for _ in range(40):
                 mid = (lo + hi) / 2
-                if section(mid, w, h)[1] > top: lo = mid
+                if section(mid, wr, wl, h)[1] > top: lo = mid
                 else: hi = mid
             th0 = lo
         ring = []
         for j in range(R + 1):
             th = th0 + (2 * math.pi - 2 * th0) * j / R
-            x, z = section(th, w, h)
+            x, z = section(th, wr, wl, h)
             # the heel is a straight back (rounded in plan only); the toe rounds off in profile too
             ring.append(bm.verts.new((x * e, y, z if t < 0.5 else zc + (z - zc) * e)))
         rings.append(ring)
@@ -125,9 +200,10 @@ def slab(name, z0, z1, scale, m, t0=0.0, t1=1.0):
     top, bot = [], []
     for i in range(N + 1):
         t = t0 + (t1 - t0) * i / N
-        y = (t - 0.5) * L; w = max(width(t) * ends(t) * scale, 0.0005)
-        top.append((bm.verts.new((w, y, z1)), bm.verts.new((-w, y, z1))))
-        bot.append((bm.verts.new((w, y, z0)), bm.verts.new((-w, y, z0))))
+        y = (t - 0.5) * L; wr, wl = sides(t); e = ends(t) * scale
+        wr, wl = max(wr * e, 0.0005), max(wl * e, 0.0005)
+        top.append((bm.verts.new((wr, y, z1)), bm.verts.new((-wl, y, z1))))
+        bot.append((bm.verts.new((wr, y, z0)), bm.verts.new((-wl, y, z0))))
     for i in range(N):
         bm.faces.new((top[i][1], top[i][0], top[i + 1][0], top[i + 1][1]))
         bm.faces.new((bot[i][0], bot[i][1], bot[i + 1][1], bot[i + 1][0]))
@@ -143,7 +219,21 @@ def slab(name, z0, z1, scale, m, t0=0.0, t1=1.0):
 
 insole = slab("insole", 0.0035, 0.0045, 0.9, M["inside"], 0.03, 0.95)
 sole = slab("sole", -0.002, 0.001, 0.97, M["sole"], 0.0, 1.0)
-heel = slab("heel", -0.007, -0.002, 0.8, M["sole"], 0.015, 0.17)
+# The sole isn't flat: the heel sits on a small heel, the arch rises off the ground between heel and ball, and the
+# toe springs up. Bend the shoe (upper, insole and sole) along its length; the ground is z = -0.002 (the sole's bottom).
+HEEL, SPRING = 0.008, 0.011
+def lift(t):
+    return HEEL * (1 - smooth(0.16, 0.62, t)) + SPRING * smooth(0.72, 1.0, t) ** 1.7
+for o in (shoe, insole, sole):
+    for v in o.data.vertices: v.co.z += lift(v.co.y / L + 0.5)
+    o.data.update()
+# Soften the sole's edge.
+bv = sole.modifiers.new("edge", "BEVEL"); bv.width = 0.0012; bv.segments = 2
+bpy.context.view_layer.objects.active = sole; bpy.ops.object.modifier_apply(modifier="edge")
+# The heel: from the ground up to the lifted sole, a little narrower than the sole, its front edge square.
+heel = slab("heel", -0.002, -0.002 + HEEL * 0.92, 0.82, M["sole"], 0.012, 0.2)
+bv = heel.modifiers.new("edge", "BEVEL"); bv.width = 0.001; bv.segments = 2
+bpy.context.view_layer.objects.active = heel; bpy.ops.object.modifier_apply(modifier="edge")
 for o in (insole, sole, heel): o.parent = shoe
 
 # ---------------------------------------------------------------- preview: the pair, on a cushion like the art
@@ -153,7 +243,7 @@ def pair_at(x):
         for o in [shoe, insole, sole, heel]:
             c = o.copy(); c.data = o.data; sc.collection.objects.link(c)
             c.parent = None; c.matrix_world = o.matrix_world.copy()
-            c.location.x += side * 0.055 + x; c.location.z += 0.007
+            c.location.x += side * 0.055 + x; c.location.z += 0.002
             if side < 0: c.scale.x = -1
             objs.append(c)
     return objs
