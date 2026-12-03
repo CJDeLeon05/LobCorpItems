@@ -1,6 +1,6 @@
 """Export a model from a .blend (made by one of the blender_*.py scripts) into the mod's mesh format, with a flat-colour palette.
 
-    blender -b --factory-startup <file.blend> -P export_mesh.py -- <root object> <name> <out dir>
+    blender -b --factory-startup <file.blend> -P export_mesh.py -- <root object> <name> <out dir> [keep]
 
 Exports the root object (if it is a mesh) and everything under it.
 Writes <out>/<name>.mesh and <out>/<name>_albedo.png:
@@ -9,7 +9,7 @@ Writes <out>/<name>.mesh and <out>/<name>_albedo.png:
   palette: one 4 px cell per material colour, UV at the cell's centre.
   A material whose Base Color comes from an Image Texture keeps its own UVs instead: its image goes into the albedo
   above the palette strip (at most one such image per model).
-The model's lowest point sits at y = 0, centred in x and z.
+The model's lowest point sits at y = 0, centred in x and z; with "keep", the root's origin stays the origin.
 """
 import os, struct, sys
 import bpy
@@ -17,6 +17,7 @@ import bpy
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 ROOT, NAME = argv[0], argv[1]
 OUT = os.path.abspath(argv[2]) if len(argv) > 2 else os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "assets"))
+KEEP = len(argv) > 3 and argv[3] == "keep"
 os.makedirs(OUT, exist_ok=True)
 
 root = bpy.data.objects[ROOT]
@@ -76,6 +77,7 @@ for o in [root] + list(root.children_recursive):
 
 xs = [p.x for t in tris for p in t[0]]; ys = [p.y for t in tris for p in t[0]]; zs = [p.z for t in tris for p in t[0]]
 cx, cy, z0 = (min(xs) + max(xs)) / 2, (min(ys) + max(ys)) / 2, min(zs)
+if KEEP: cx = cy = z0 = 0.0          # keep the root's own origin (parts that must line up, or turn about it)
 
 n = len(palette)
 # Albedo size: just the palette strip, or the image with the strip under it.

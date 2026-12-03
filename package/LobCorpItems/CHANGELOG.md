@@ -1,3 +1,6 @@
+- **0.3.0**
+    - Test build: Theresia.
+    - One Sin: bigger, aged bone, a level crown snug on the skull, thorns round both arms; praying, his halo and a stray TV noise fixed. His spawn id is now "Valuable OneBadManyGood".
 - **0.2.0**
     - Test build: The Red Shoes.
 - **0.1.0**

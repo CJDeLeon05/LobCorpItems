@@ -34,8 +34,13 @@ def mat(name, rgb, rough=0.8, emit=0.0):
     return m
 
 M = {
-    "bone": mat("bone", (232, 222, 222), 0.75),
+    "bone": mat("bone", (224, 210, 178), 0.85),
     "socket": mat("socket", (6, 5, 6), 1.0),
+    # old bone: mottled ivory, yellowed and browned toward the seams and hollows
+    "bone_light": mat("bone_light", (240, 232, 212), 0.85),
+    "bone_stain": mat("bone_stain", (205, 188, 152), 0.85),
+    "bone_dark": mat("bone_dark", (160, 138, 100), 0.9),
+    "bone_deep": mat("bone_deep", (112, 92, 64), 0.9),
     "tooth": mat("tooth", (206, 190, 108), 0.5),
     "navy": mat("navy", (14, 18, 46), 0.6),
     "rim": mat("rim", (78, 88, 128), 0.5),
@@ -94,7 +99,7 @@ bpy.ops.object.modifier_apply(modifier=dec.name)
 me = src.data
 me.transform(Matrix.Diagonal((-K, -K, K, 1)) @ Matrix.Translation((0, 0, -Z0G)))   # face to +y; flips x too, so it stays right-handed
 for p in me.polygons: p.use_smooth = True
-for m in (M["bone"], M["socket"], M["tooth"]): me.materials.append(m)
+for m in (M["bone"], M["socket"], M["tooth"], M["bone_light"], M["bone_stain"], M["bone_dark"], M["bone_deep"]): me.materials.append(m)
 
 def g(v):
     """Our coordinates back to the source skull's (metres, face toward -y), where the cut and tooth rules were measured."""
@@ -130,9 +135,31 @@ dirs = []
 while len(dirs) < 14:
     d = Vector((random.gauss(0, 1), random.gauss(0, 1), random.gauss(0, 1)))
     if d.length > 1e-3: dirs.append(d.normalized())
+# how hollow each spot is: a vertex sunk below its neighbours (along its normal) is in a seam or a hollow
+import numpy as np
+from mathutils import noise
+nv = len(me.vertices)
+co = np.empty(nv * 3); me.vertices.foreach_get("co", co); co = co.reshape(-1, 3)
+nrm = np.empty(nv * 3); me.vertices.foreach_get("normal", nrm); nrm = nrm.reshape(-1, 3)
+ed = np.empty(len(me.edges) * 2, int); me.edges.foreach_get("vertices", ed); ed = ed.reshape(-1, 2)
+acc = np.zeros((nv, 3)); cnt = np.zeros(nv)
+for a, b in ((0, 1), (1, 0)):
+    np.add.at(acc, ed[:, a], co[ed[:, b]]); np.add.at(cnt, ed[:, a], 1)
+sink = ((acc / np.maximum(cnt, 1)[:, None] - co) * nrm).sum(1)        # metres; + is hollow
+for _ in range(3):                                                      # spread it a little
+    a2 = np.zeros(nv); np.add.at(a2, ed[:, 0], sink[ed[:, 1]]); np.add.at(a2, ed[:, 1], sink[ed[:, 0]])
+    sink = 0.5 * sink + 0.5 * a2 / np.maximum(cnt, 1)
+def aged(p):
+    """One of the bone shades for an outside face: patchy staining plus dirt in the hollows."""
+    c = p.center
+    h = sum(sink[v] for v in p.vertices) / len(p.vertices)
+    stain = noise.noise(c * 9) * 0.6 + noise.noise(c * 28) * 0.35 + noise.noise(c * 70) * 0.2
+    v = stain + h * 1400
+    return 3 if v < -0.55 else 0 if v < -0.05 else 4 if v < 0.4 else 5 if v < 0.8 else 6
+
 for p in me.polygons:
     if not SPLIT_JAW:                  # whole skull: just colour it; the plugs below make the eyes and nose black
-        p.material_index = 1 if in_hole(p.center) else (2 if is_tooth(p.center) else 0)
+        p.material_index = 1 if in_hole(p.center) else (2 if is_tooth(p.center) else aged(p))
         continue
     n = p.normal; o = p.center + n * 0.003
     free = 0; tot = 0
@@ -205,14 +232,17 @@ cross = [
 # ---------------------------------------------------------------- crown of thorns
 def crown():
     """Two thick vines in a loose zig-zag round the forehead, crossing each other, with big triangular thorns;
-    on the viewer's right (-x) one loops round the cross arm, as in the sprite."""
+    with a coil round each arm of the cross."""
     import random; random.seed(5)
     z0 = 0.15
+    # built level in the world, round the head as it finally sits (after the pitch below), not tilted with it
     sk = BVHTree.FromObject(skull, bpy.context.evaluated_depsgraph_get())
+    W = skull.matrix_world; Wi = W.inverted(); W3 = W.to_3x3(); Wi3 = Wi.to_3x3()
     def surface(t, z):
         d = Vector((math.sin(t), math.cos(t), 0))
-        hit = sk.ray_cast(Vector((0, 0, z)) + d * 1.0, -d, 2.0)[0]
-        return (hit - Vector((0, 0, z))).length if hit else 0.25
+        o = Vector((0, 0, z)) + d * 1.0
+        hit = sk.ray_cast(Wi @ o, (Wi3 @ -d).normalized(), 2.0)[0]
+        return (W @ hit - Vector((0, 0, z))).length if hit else 0.25
     objs, path = [], []
     def strand(name, pts, cyclic, r=0.013):
         cu = bpy.data.curves.new(name, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = r; cu.bevel_resolution = 3
@@ -226,23 +256,25 @@ def crown():
         for i in range(80):
             t = 2 * math.pi * i / 80
             k = 5 * t + ph
-            z = z0 + 0.04 * math.sin(k) - 0.015 * math.cos(t)
-            r = surface(t, z) + 0.014 + 0.012 * math.cos(k)
+            z = z0 + 0.04 * math.sin(k)
+            r = surface(t, z) + 0.009 + 0.004 * math.cos(k)       # snug on the bone
             pts.append((r * math.sin(t), r * math.cos(t), z))
         strand(f"vine{s}", pts, True)
-    # the loop round the arm on the viewer's right: a short coil, x from -0.24 to -0.36
-    coil = []
-    for i in range(40):
-        t = i / 39
-        a = 2 * math.pi * 1.6 * t
-        coil.append((-0.24 - 0.13 * t, BAR_Y + 0.085 * math.cos(a), BAR_Z + 0.09 * math.sin(a)))
-    strand("coil", coil, False, 0.012)
+    ncrown = len(path)                        # the points before this are the crown's, after it the coils'
+    for side in (-1, 1):                      # a coil round each arm, starting right against the side of the skull
+        x0 = surface(side * math.pi / 2, BAR_Z) - 0.01
+        coil = []
+        for i in range(40):
+            t = i / 39
+            a = 2 * math.pi * 1.6 * t
+            coil.append((side * (x0 + 0.11 * t), BAR_Y + 0.058 * math.cos(a), BAR_Z + 0.075 * math.sin(a)))
+        strand("coil%d" % side, coil, False, 0.012)
     # thorns: flat triangular spikes leaning along the vine
     bm = bmesh.new()
     for i in range(0, len(path), 3):
         p = Vector(path[i]); q = Vector(path[(i + 1) % len(path)])
         along = (q - p).normalized() if (q - p).length > 1e-6 else Vector((1, 0, 0))
-        out = Vector((p.x, p.y - BAR_Y * 0, 0)).normalized() if abs(p.x) < 0.24 else (p - Vector((p.x, BAR_Y, BAR_Z))).normalized()
+        out = Vector((p.x, p.y - BAR_Y * 0, 0)).normalized() if i < ncrown else (p - Vector((p.x, BAR_Y, BAR_Z))).normalized()
         side = out.cross(along).normalized()
         d = (out * random.uniform(0.2, 1.0) + side * random.uniform(-1, 1) + along * random.uniform(-0.6, 0.6)).normalized()
         L, wb = random.uniform(0.035, 0.06), random.uniform(0.012, 0.018)
@@ -264,15 +296,11 @@ def crown():
     return c
 
 
-crown_o = crown()
-
-PARTS = [skull, jaw, mouth_in, mouth_floor, mouth_back, dark, crown_o] + plugs + cross
+PARTS = [skull, jaw, mouth_in, mouth_floor, mouth_back, dark] + plugs + cross
 if not SPLIT_JAW:
     for o in (jaw, mouth_in, mouth_floor, mouth_back): bpy.data.objects.remove(o)
-    PARTS = [skull, dark, crown_o] + plugs + cross
-for o in PARTS:
-    # outline on the cross and crown only: on the skull it would show along its bone seams
-    if o is crown_o or o in cross: add_outline(o, 0.006 if o is crown_o else 0.008)
+    PARTS = [skull, dark] + plugs + cross
+for o in cross: add_outline(o, 0.008)       # outline on the cross and crown only: on the skull it shows along its seams
 
 # The source skull leans back, chin out: turn the head (and all that's fitted to it) chin-down to sit upright in the cross.
 HEAD_PITCH = 18.0
@@ -280,6 +308,8 @@ HEAD_PIVOT = Vector((0, 0.0, -0.05))
 R = Matrix.Translation(HEAD_PIVOT) @ Matrix.Rotation(math.radians(-HEAD_PITCH), 4, "X") @ Matrix.Translation(-HEAD_PIVOT)
 for o in PARTS:
     if o not in cross: o.matrix_world = R @ o.matrix_world
+bpy.context.view_layer.update()
+crown_o = crown(); add_outline(crown_o, 0.006); PARTS.append(crown_o)
 
 root = link(bpy.data.objects.new("OneSin", None))
 for o in PARTS: o.parent = root

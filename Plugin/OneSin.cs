@@ -8,10 +8,11 @@ namespace LobCorpItems
     /// </summary>
     internal class OneSin : MonoBehaviour
     {
-        internal const string LootName = "Valuable One Sin";
+        internal const string LootName = "Valuable OneBadManyGood";
         internal const string DisplayName = "One Sin and Hundreds of Good Deeds";
         const string Mesh = "onesin", Halo = "onesin_halo", Hymn = "onesin_hymn", Confess = "onesin_confess";
-        const float Height = 1.093f, Centre = 0.43f;          // the model: base at y 0; the skull's middle
+        const float Size = 1.2f;                               // the model, scaled up in game
+        const float Height = 1.093f * Size, Centre = 0.43f * Size;   // base at y 0; the skull's middle
 
         internal static void BuildAndRegister()
         {
@@ -20,13 +21,16 @@ namespace LobCorpItems
 
             var model = new GameObject("One Sin Model") { layer = go.layer };
             model.transform.SetParent(go.transform, false);
+            model.transform.localScale = Vector3.one * Size;
             model.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(Mesh);
-            model.AddComponent<MeshRenderer>().sharedMaterial = Assets.MakeMaterial(baseMat, "One Sin", Assets.LoadPalette(Mesh + "_albedo"));
+            model.AddComponent<MeshRenderer>().sharedMaterial = Assets.MakeMaterial(baseMat, "One Sin", Assets.LoadPalette(Mesh + "_albedo"), 0f);
+            var mr = model.GetComponent<MeshRenderer>().sharedMaterial;
+            if (mr.HasProperty("_FresnelAmount")) mr.SetFloat("_FresnelAmount", 0f);   // old dry bone: no sheen
 
             // A cross and a skull: three boxes, so he isn't a solid block a metre wide.
-            Loot.FitBox(box, new Bounds(new Vector3(0f, 0.42f, 0f), new Vector3(0.56f, 0.62f, 0.6f)));         // skull
-            Loot.AddBox(box, new Bounds(new Vector3(0f, 0.52f, -0.03f), new Vector3(1.07f, 0.2f, 0.18f)));     // arms
-            Loot.AddBox(box, new Bounds(new Vector3(0f, Height / 2f, 0f), new Vector3(0.24f, Height, 0.12f)));  // post
+            Loot.FitBox(box, new Bounds(new Vector3(0f, 0.42f, 0f) * Size, new Vector3(0.56f, 0.62f, 0.6f) * Size));         // skull
+            Loot.AddBox(box, new Bounds(new Vector3(0f, 0.52f, -0.03f) * Size, new Vector3(1.07f, 0.2f, 0.18f) * Size));     // arms
+            Loot.AddBox(box, new Bounds(new Vector3(0f, Height / 2f, 0f), new Vector3(0.24f * Size, Height, 0.12f * Size)));  // post
 
             Loot.SetValue(go, ValuableVolume.Type.Big, Plugin.OneSinValueMin.Value, Plugin.OneSinValueMax.Value, DisplayName);
             go.AddComponent<OneSin>();
@@ -63,7 +67,7 @@ namespace LobCorpItems
             main.duration = 6f;
             main.startLifetime = 6f;
             main.startSpeed = 0f;
-            main.startSize = 2.6f;                       // full size; the curve below grows it from nothing
+            main.startSize = 2.6f * Size;                       // full size; the curve below grows it from nothing
             main.startRotation = 0f;
             main.maxParticles = 4;
             main.startColor = new Color(1f, 0.99f, 0.58f, 0.38f);
@@ -153,7 +157,7 @@ namespace LobCorpItems
 
             var me = PlayerAvatar.instance;
             var pc = PlayerController.instance;
-            var cam = Camera.main;
+            var cam = CameraUtils.Instance ? CameraUtils.Instance.MainCamera : Camera.main;
             bool confessing = me && pc && cam && !me.isDisabled && !me.isTumbling && pc.Crouching
                               && cam.transform.forward.y < -0.6f                      // looking down, about 37 degrees or more
                               && Near(me.transform.position);

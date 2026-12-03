@@ -69,7 +69,10 @@ namespace LobCorpItems
                     if (sh.GetPropertyType(i) != UnityEngine.Rendering.ShaderPropertyType.Color) continue;
                     string n = sh.GetPropertyName(i);
                     if (n.Contains("Emission")) continue;
-                    m.SetColor(n, n == "_TintColor" ? new Color(0.5f, 0.5f, 0.5f, 0.5f) : Color.white);
+                    // grey of the same strength: the blue goes, the glow (and alpha) the shader expects stays
+                    var c = m.GetColor(n);
+                    float v = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
+                    m.SetColor(n, new Color(v, v, v, c.a));
                 }
                 if (m.HasProperty("_TilingX")) { m.SetFloat("_TilingX", 1f); m.SetFloat("_TilingY", 1f); }
                 if (m.HasProperty("_OffsetX")) { m.SetFloat("_OffsetX", 0f); m.SetFloat("_OffsetY", 0f); }

@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.2.0";   // keep in sync with manifest.json
+        public const string Version = "0.3.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -26,6 +26,11 @@ namespace LobCorpItems
         internal static ConfigEntry<bool> ShoesSpawn;
         internal static ConfigEntry<int> ShoesValueMin, ShoesValueMax;
         internal static ConfigEntry<float> ShoesFit, ShoesDelayMin, ShoesDelayMax, ShoesSightRange, ShoesMutterMin, ShoesMutterMax;
+
+        // ---- T-09-09 Theresia ---------------------------------------------------------------------
+        internal static ConfigEntry<bool> TheresiaSpawns;
+        internal static ConfigEntry<int> TheresiaValueMin, TheresiaValueMax;
+        internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaVolume;
 
         private void Awake()
         {
@@ -52,9 +57,21 @@ namespace LobCorpItems
             ShoesMutterMax = Config.Bind(r, "SpeakEveryMax", 90f, "...and at most this.");
             ShoesFit = Config.Bind(r, "FitOnFoot", 1.15f, "How big the worn shoes are against the player's foot (1 = the foot's own size).");
 
+            const string t = "Theresia";
+            TheresiaSpawns = Config.Bind(t, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
+            TheresiaValueMin = Config.Bind(t, "ValueMin", 2000, "Lowest value. Takes effect after a restart.");
+            TheresiaValueMax = Config.Bind(t, "ValueMax", 3500, "Highest value. Takes effect after a restart.");
+            TheresiaRange = Config.Bind(t, "HearingRange", 8f, "How close a player must be to be touched by its tune (metres).");
+            TheresiaHealSeconds = Config.Bind(t, "KindSeconds", 30f, "For how many seconds of playing, in all, the tune heals; after that it harms.");
+            TheresiaHealPerSecond = Config.Bind(t, "HealPerSecond", 2f, "Health given each second while it heals.");
+            TheresiaDrainPerSecond = Config.Bind(t, "DrainPerSecond", 6f, "Health taken each second once it harms.");
+            TheresiaSpin = Config.Bind(t, "DancerSpin", 90f, "How fast the ballerina turns (degrees a second).");
+            TheresiaVolume = Config.Bind(t, "Volume", 0.7f, new ConfigDescription("Volume of the tune.", new AcceptableValueRange<float>(0f, 1f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
+            Try("Theresia", Theresia.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

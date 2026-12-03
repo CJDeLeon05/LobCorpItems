@@ -1,0 +1,116 @@
+using Photon.Pun;
+using UnityEngine;
+
+namespace LobCorpItems
+{
+    /// <summary>
+    /// T-09-09, Theresia: a music box with a ballerina on top. While someone holds it, it plays its tune and she turns.
+    /// For the first while it ever plays (the time adds up over every play, and never comes back), the tune heals
+    /// everyone close enough to hear it; after that, it drains them, the one holding it too.
+    /// The host decides when it plays (whether anyone holds it) and keeps the count; it tells everyone when that
+    /// changes. Each player's game then heals or hurts its own player.
+    /// </summary>
+    internal class Theresia : MonoBehaviour
+    {
+        internal const string LootName = "Valuable Theresia";
+        internal const string DisplayName = "Theresia";
+        const string Mesh = "theresia", DancerMesh = "theresia_dancer", Music = "theresia_music";
+        const float Size = 1.25f;                        // the model, scaled up in game
+        const float DrumHeight = 0.175f, DrumWidth = 0.264f, DrumDepth = 0.24f, DancerHeight = 0.317f;
+
+        internal static void BuildAndRegister()
+        {
+            var go = Loot.CloneValuable(Loot.Small, LootName, out var baseMat, out var box);
+            Loot.Feel(go, "Light", null, null);
+
+            var model = new GameObject("Theresia Model") { layer = go.layer };
+            model.transform.SetParent(go.transform, false);
+            model.transform.localScale = Vector3.one * Size;
+            Part(model.transform, "Theresia Box", Mesh, baseMat, go.layer);
+            var dancer = Part(model.transform, "Theresia Dancer", DancerMesh, baseMat, go.layer);
+            dancer.transform.localPosition = Vector3.zero;   // both share one origin: she turns about her pin
+
+            Loot.FitBox(box, new Bounds(new Vector3(0f, DrumHeight / 2f, 0f) * Size, new Vector3(DrumWidth, DrumHeight, DrumDepth) * Size));
+            Loot.AddBox(box, new Bounds(new Vector3(0f, DrumHeight + DancerHeight / 2f, 0f) * Size, new Vector3(0.12f, DancerHeight, 0.05f) * Size));
+
+            Loot.SetValue(go, ValuableVolume.Type.Medium, Plugin.TheresiaValueMin.Value, Plugin.TheresiaValueMax.Value, DisplayName);
+            go.AddComponent<Theresia>();
+            Loot.Register(go, Plugin.TheresiaSpawns.Value);
+        }
+
+        static GameObject Part(Transform parent, string name, string mesh, Material baseMat, int layer)
+        {
+            var g = new GameObject(name) { layer = layer };
+            g.transform.SetParent(parent, false);
+            g.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(mesh);
+            var tex = Assets.LoadPalette(mesh + "_albedo");
+            tex.filterMode = FilterMode.Bilinear;            // a drawing, not flat colours: don't show its pixels
+            var m = Assets.MakeMaterial(baseMat, name, tex, 0.1f);
+            if (m.HasProperty("_FresnelAmount")) m.SetFloat("_FresnelAmount", 0f);
+            g.AddComponent<MeshRenderer>().sharedMaterial = m;
+            return g;
+        }
+
+        PhysGrabObject grab;
+        PhotonView view;
+        Transform dancer;
+        AudioSource music;
+        bool playing;
+        float played;          // seconds it has played, ever
+        float owed;            // health not yet given (or taken): whole points go at a time
+
+        void Start()
+        {
+            grab = GetComponent<PhysGrabObject>();
+            view = GetComponent<PhotonView>();
+            dancer = transform.Find("Theresia Model/Theresia Dancer");
+            music = Assets.Loop(Assets.LoadSound(Music), transform, Plugin.TheresiaVolume.Value, Plugin.TheresiaRange.Value + 4f);
+            music.time = 0f;
+            music.Pause();
+        }
+
+        void Update()
+        {
+            if (grab && grab.grabbedLocal && ItemInfoUI.instance) ItemInfoUI.instance.ItemInfoText(null, DisplayName);
+
+            // the host: it plays while anyone holds it
+            if (SemiFunc.IsMasterClientOrSingleplayer())
+            {
+                bool held = grab && grab.playerGrabbing.Count > 0;
+                if (held != playing)
+                {
+                    if (SemiFunc.IsMultiplayer()) view.RPC(nameof(PlayRPC), RpcTarget.All, held, played);
+                    else PlayRPC(held, played);
+                }
+            }
+
+            if (!playing) return;
+            played += Time.deltaTime;
+            if (dancer) dancer.Rotate(0f, Plugin.TheresiaSpin.Value * Time.deltaTime, 0f, Space.Self);
+            bool kind = played < Plugin.TheresiaHealSeconds.Value;
+            if (music) music.pitch = kind ? 1f : 0.94f;      // past its kindness the tune sags a little
+
+            if (!SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop()) return;
+            var me = PlayerAvatar.instance;
+            if (!me || me.isDisabled || !me.playerHealth) return;
+            if ((me.transform.position - transform.position).sqrMagnitude > Plugin.TheresiaRange.Value * Plugin.TheresiaRange.Value) { owed = 0f; return; }
+
+            owed += (kind ? Plugin.TheresiaHealPerSecond.Value : Plugin.TheresiaDrainPerSecond.Value) * Time.deltaTime;
+            if (owed < 1f) return;
+            int n = Mathf.FloorToInt(owed);
+            owed -= n;
+            if (kind) me.playerHealth.Heal(n, false);
+            else me.playerHealth.Hurt(n, false);
+        }
+
+        [PunRPC]
+        void PlayRPC(bool on, float playedSoFar)
+        {
+            playing = on;
+            played = playedSoFar;           // the host's count wins
+            owed = 0f;
+            if (!music) return;
+            if (on) music.UnPause(); else music.Pause();
+        }
+    }
+}

@@ -19,6 +19,11 @@ namespace LobCorpItems
             return holder;
         }
 
+        static readonly System.Collections.Generic.HashSet<string> Keep = new System.Collections.Generic.HashSet<string> {
+            "PhotonView", "PhotonTransformView", "PhotonRigidbodyView", "ValuableObject", "PhysGrabObject", "PhysGrabObjectImpactDetector",
+            "RoomVolumeCheck", "PhysGrabObjectBoxCollider", "PhysGrabObjectCollider", "PhysGrabObjectMeshCollider", "NotValuableObject",
+        };
+
         internal static GameObject CloneValuable(string[] bases, string name, out Material baseMat, out BoxCollider box)
         {
             GameObject source = null;
@@ -27,8 +32,11 @@ namespace LobCorpItems
             var go = Object.Instantiate(source, Holder(name).transform);
             go.name = name;
 
+            // Keep only what makes it a grabbable valuable: the base's own behaviour (the TV's TrapTV, its screen
+            // and timer) would otherwise still run, and make its noises, inside our item.
             foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true))
-                if (mb && !(mb is ValuableObject) && mb.GetType().Name.StartsWith("Valuable")) Object.DestroyImmediate(mb);
+                if (mb && !Keep.Contains(mb.GetType().Name)) Object.DestroyImmediate(mb);
+            foreach (var a in go.GetComponentsInChildren<AudioSource>(true)) Object.DestroyImmediate(a);
             baseMat = null;
             foreach (var r in go.GetComponentsInChildren<Renderer>(true))
             {
