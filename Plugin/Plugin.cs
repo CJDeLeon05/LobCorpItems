@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.6.0";   // keep in sync with manifest.json
+        public const string Version = "0.7.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -41,6 +41,10 @@ namespace LobCorpItems
         internal static ConfigEntry<bool> IdolSpawns;
         internal static ConfigEntry<int> IdolValueMin, IdolValueMax;
         internal static ConfigEntry<float> IdolPrayDamage, IdolHealPerSecond, IdolVolume;
+        // ---- D-09-104 Backward Clock ------------------------------------------------------------------
+        internal static ConfigEntry<bool> ClockSpawns;
+        internal static ConfigEntry<int> ClockValueMin, ClockValueMax;
+        internal static ConfigEntry<float> ClockChargeSeconds, ClockVolume;
         internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume;
 
         private void Awake()
@@ -102,6 +106,13 @@ namespace LobCorpItems
             IdolHealPerSecond = Config.Bind(f, "HealPerSecond", 3f, "Health everyone else gains each second, once the prayer passes 20 seconds.");
             IdolVolume = Config.Bind(f, "Volume", 0.8f, new ConfigDescription("Volume of its heartbeat.", new AcceptableValueRange<float>(0f, 1f)));
 
+            const string c = "Backward Clock";
+            ClockSpawns = Config.Bind(c, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
+            ClockValueMin = Config.Bind(c, "ValueMin", 2500, "Lowest value. Takes effect after a restart.");
+            ClockValueMax = Config.Bind(c, "ValueMax", 5000, "Highest value. Takes effect after a restart.");
+            ClockChargeSeconds = Config.Bind(c, "WindSeconds", 8f, "How long it winds back, after the fourth turn, before everyone goes back to the start of the level.");
+            ClockVolume = Config.Bind(c, "Volume", 0.8f, new ConfigDescription("Volume of its sounds.", new AcceptableValueRange<float>(0f, 1f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -109,6 +120,7 @@ namespace LobCorpItems
             Try("You're Bald...", Bald.BuildAndRegister);
             Try("Don't Touch Me", DontTouchMe.BuildAndRegister);
             Try("Flesh Idol", FleshIdol.BuildAndRegister);
+            Try("Backward Clock", BackwardClock.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)
