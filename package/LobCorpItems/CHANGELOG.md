@@ -1,3 +1,6 @@
+- **0.4.0**
+    - Test build: You're Bald...
+    - Theresia: a smoother body, carved statue eyes, a pointed nose, ears and a scrunchie; her tune takes a quarter of the space.
 - **0.3.0**
     - Test build: Theresia.
     - Red Shoes: when the wearer dies they come off and drop where the wearer fell.

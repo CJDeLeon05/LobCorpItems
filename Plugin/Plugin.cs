@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.3.0";   // keep in sync with manifest.json
+        public const string Version = "0.4.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -30,6 +30,10 @@ namespace LobCorpItems
         // ---- T-09-09 Theresia ---------------------------------------------------------------------
         internal static ConfigEntry<bool> TheresiaSpawns;
         internal static ConfigEntry<int> TheresiaValueMin, TheresiaValueMax;
+        // ---- You're Bald... ---------------------------------------------------------------------
+        internal static ConfigEntry<bool> BaldSpawns;
+        internal static ConfigEntry<int> BaldValueMin, BaldValueMax;
+        internal static ConfigEntry<float> BaldRange, BaldSeconds, BaldHover, BaldVolume;
         internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume;
 
         private void Awake()
@@ -69,10 +73,20 @@ namespace LobCorpItems
             TheresiaDrainSpin = Config.Bind(t, "HarmSpinMultiplier", 3f, "Once the tune harms, she turns this many times faster.");
             TheresiaVolume = Config.Bind(t, "Volume", 0.7f, new ConfigDescription("Volume of the tune.", new AcceptableValueRange<float>(0f, 1f)));
 
+            const string b = "You're Bald";
+            BaldSpawns = Config.Bind(b, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
+            BaldValueMin = Config.Bind(b, "ValueMin", 800, "Lowest value. Takes effect after a restart.");
+            BaldValueMax = Config.Bind(b, "ValueMax", 1600, "Highest value. Takes effect after a restart.");
+            BaldRange = Config.Bind(b, "Range", 4f, "How close a player with hair (a hat, or anything on the top of the head) must be for it to start on them (metres).");
+            BaldSeconds = Config.Bind(b, "SecondsToBald", 5f, "How long near it, with hair, before the hair is gone. It really comes off your saved cosmetics.");
+            BaldHover = Config.Bind(b, "Hover", 1.1f, "How high it floats above the floor (metres).");
+            BaldVolume = Config.Bind(b, "Volume", 0.8f, new ConfigDescription("Volume of its sound.", new AcceptableValueRange<float>(0f, 1f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
             Try("Theresia", Theresia.BuildAndRegister);
+            Try("You're Bald...", Bald.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)
