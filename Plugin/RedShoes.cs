@@ -15,7 +15,7 @@ namespace LobCorpItems
         internal const string LootName = "Valuable Red Shoes";
         internal const string DisplayName = "The Red Shoes";
         const string Mesh = "redshoe";
-        const float ShoeLength = 0.24f, ShoeWidth = 0.093f;    // the model, in metres
+        const float ShoeLength = 0.24f, ShoeWidth = 0.098f;    // the model, in metres
 
         static Material material;
 
@@ -29,7 +29,7 @@ namespace LobCorpItems
             foreach (var side in new[] { 1f, -1f })
             {
                 var s = Shoe(pair.transform, side);
-                s.transform.localPosition = new Vector3(0.058f * side, 0f, 0f);
+                s.transform.localPosition = new Vector3(0.06f * side, 0f, 0f);
                 s.layer = go.layer;
             }
             Loot.FitBox(box, new Bounds(new Vector3(0f, 0.03f, 0f), new Vector3(0.22f, 0.06f, 0.25f)));

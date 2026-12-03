@@ -105,22 +105,27 @@ def at(t, col):
     n = len(PROFILE); f = min(max(t * n - 0.5, 0), n - 1.001); i = int(f); u = f - i
     return PROFILE[i][col] * (1 - u) + PROFILE[i + 1][col] * u
 
-BALL = 0.7     # past the ball the toes would make the toe box lumpy: there the shoe rounds off on its own
+# Following the foot closely made the shoe hug it: the arch pinched the inside in and the shoe looked bent. So the foot
+# only gives the key sizes, and smooth curves run through them, with a little more room than a tight fit.
+ROOM = 0.005
+_tot = [p[0] + p[1] for p in PROFILE]
+BALL_T = min((max(range(len(_tot)), key=lambda i: _tot[i]) + 0.5) / len(_tot), 0.68)   # where the foot is widest (spread toes aside)
+BALL_W = max(_tot) / 2 + ROOM                                                    # half-width there
+HEEL_W = at(0.15, 0) / 2 + at(0.15, 1) / 2 + ROOM
+INSTEP_H = at(0.5, 2) + ROOM
+TOE_H = at(0.78, 2) + ROOM
+print("SIZES ball at %.2f, ball %.3f m, heel %.3f m, instep %.3f m, toes %.3f m" % (BALL_T, 2 * BALL_W, 2 * HEEL_W, INSTEP_H, TOE_H))
 
 def sides(t):
-    """Half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside), foot plus room.
-    Past the ball, a smooth round toe box, a touch fuller on the big toe's side."""
-    if t <= BALL: return at(t, 0) + ROOM, at(t, 1) + ROOM
-    w = (at(BALL, 0) + at(BALL, 1)) / 2 + ROOM
-    k = 1 - 0.12 * smooth(BALL, 1.0, t)
-    o, i = at(BALL, 0) + ROOM, at(BALL, 1) + ROOM
-    u = smooth(BALL, 0.85, t)
-    return (o * (1 - u) + w * 0.96 * u) * k, (i * (1 - u) + w * 1.04 * u) * k
+    """Half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside). Heel to ball a smooth
+    widening, then a round toe box; a touch fuller on the big toe's side."""
+    w = HEEL_W + (BALL_W - HEEL_W) * smooth(0.05, BALL_T, t)
+    w *= 1 - 0.22 * smooth(BALL_T, 1.0, t)
+    return w * 0.97, w * 1.03
 
 def height(t):
-    """Top of the last: the foot's own height plus room, sloping smoothly down over the toes."""
-    if t <= BALL: return at(t, 2) + ROOM
-    return (at(BALL, 2) + ROOM) * (1 - 0.42 * smooth(BALL, 1.0, t))
+    """Top of the last: instep height back to the heel, sloping smoothly down to the toes."""
+    return INSTEP_H + (TOE_H - INSTEP_H) * smooth(0.45, 0.8, t) - 0.18 * TOE_H * smooth(0.8, 1.0, t)
 
 def ends(t):
     """Round the heel and toe off in plan and in profile."""
@@ -221,7 +226,7 @@ insole = slab("insole", 0.0035, 0.0045, 0.9, M["inside"], 0.03, 0.95)
 sole = slab("sole", -0.002, 0.001, 0.97, M["sole"], 0.0, 1.0)
 # The sole isn't flat: the heel sits on a small heel, the arch rises off the ground between heel and ball, and the
 # toe springs up. Bend the shoe (upper, insole and sole) along its length; the ground is z = -0.002 (the sole's bottom).
-HEEL, SPRING = 0.008, 0.011
+HEEL, SPRING = 0.007, 0.007
 def lift(t):
     return HEEL * (1 - smooth(0.16, 0.62, t)) + SPRING * smooth(0.72, 1.0, t) ** 1.7
 for o in (shoe, insole, sole):
