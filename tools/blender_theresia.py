@@ -268,7 +268,31 @@ bmesh.ops.scale(bm, vec=(1.6, 0.8, 1.5), verts=bm.verts)
 bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-HEAD_TILT + math.radians(-20), 3, "Y"), verts=bm.verts)
 bmesh.ops.translate(bm, vec=nose_at, verts=bm.verts)
 parts.append(obj_from_bm("d_nose", bm, [], smooth=True))
-parts.append(ball("d_bun", 133, 101, 0, 9))
+BUN = (128, 100)
+parts.append(ball("d_bun", *BUN, 0, 9))
+# the ribbon round the base of the bun (a pale band in the sprite)
+def ribbon(name):
+    bun, head = to3d(*BUN, 0), HEAD_C
+    axis = (head - bun).normalized()
+    at = bun + axis * 9 * S * 0.5
+    bm = bmesh.new()
+    Rr, rr, NU, NV = 9 * S * 0.86, 9 * S * 0.2, 32, 8
+    for i in range(NU):
+        a = 2 * math.pi * i / NU
+        for j in range(NV):
+            b = 2 * math.pi * j / NV
+            # a flat band: wider along the axis than it stands out
+            bm.verts.new(((Rr + rr * 0.6 * math.cos(b)) * math.cos(a), (Rr + rr * 0.6 * math.cos(b)) * math.sin(a), rr * 1.3 * math.sin(b)))
+    bm.verts.ensure_lookup_table()
+    for i in range(NU):
+        for j in range(NV):
+            q = lambda ii, jj: bm.verts[(ii % NU) * NV + jj % NV]
+            bm.faces.new((q(i, j), q(i, j + 1), q(i + 1, j + 1), q(i + 1, j)))
+    rot = Vector((0, 0, 1)).rotation_difference(axis).to_matrix().to_4x4()
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(at) @ rot, verts=bm.verts)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return obj_from_bm(name, bm, [], smooth=True)
+parts.append(ribbon("d_ribbon"))
 # shoulders, so the arms grow out of the body
 parts.append(ball("d_shoulder_a", 94, 143, 11, 8.5))
 parts.append(ball("d_shoulder_b", 110, 145, -11, 8.5))
@@ -333,57 +357,115 @@ bpy.context.view_layer.objects.active = parts[0]
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 bpy.ops.object.join()
 dancer = bpy.context.view_layer.objects.active; dancer.name = "theresia_dancer"
-# Her paint, redrawn: as in the game she is a pale statue, smeared with old blood, and her hair is black. The colours
-# are the sprite's own (its main colours, quantised).
-# Her paint, redrawn: one even statue colour (the sprite's dusky grey-mauve), splotched with red, and black hair.
-# Painted through a small ramp texture: each corner of each face gets a place on the ramp from how bloodied that spot
-# is, so the splotches' edges run smoothly across the faces instead of following them.
-#   row 0: statue -> red (u = how bloodied); row 1: hair; row 2: the whites of the eyes; row 3: irises
-STATUE, RED, RED_DEEP = (128, 119, 122), (122, 40, 44), (78, 20, 24)
-HAIR, EYE, IRIS = (22, 17, 17), (214, 208, 202), (28, 20, 20)
-RW, RH = 64, 16
-ramp = np.zeros((RH, RW, 4)); ramp[..., 3] = 1
-lin = lambda c: [((v / 255) / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4) for v in c]
-for x in range(RW):
-    u = (x + 0.5) / RW
-    if u < 0.5: col = STATUE
-    else:
-        t = (u - 0.5) / 0.5                                 # past the edge: red, darker toward the middle of a splotch
-        col = tuple(RED[i] + (RED_DEEP[i] - RED[i]) * t for i in range(3))
-    ramp[0:4, x, :3] = lin(col)
-for row, col in ((1, HAIR), (2, EYE), (3, IRIS)): ramp[row * 4:row * 4 + 4, :, :3] = lin(col)
-paint_img = bpy.data.images.new("theresia_paint", RW, RH)
-paint_img.pixels = ramp[::-1].ravel()                        # Blender's rows run bottom up
+# Her paint, redrawn as the sprite paints her: a pale statue, dry-brushed with dusky smears of old blood, black hair.
+# Painted by Blender into a texture of its own (baked through her own unwrapped surface, so nothing stretches):
+# smears from 3D noise (big ragged patches, streaked a little downward, with a brushy grain), the hairline and eyes
+# from values set on her vertices, so their edges run smoothly.
+from mathutils import noise
+marks = {i: m.name for i, m in enumerate(dancer.data.materials) if m}
+me_d = dancer.data
+part_of_vert = {}
+for poly in me_d.polygons:
+    mk = marks.get(poly.material_index, "")
+    for v in poly.vertices: part_of_vert[v] = mk
+FACE_DIR = Vector((0.92, 0, -0.38)).normalized()               # where her face points, in the head's frame
+def hair_field(co):
+    """> 0 is hair. The face is one smooth oval round the front of the head, cut straight across by the bangs;
+    under the chin is neck, not hair."""
+    q = co - HEAD_C
+    a_, u_, s_ = q.dot(HF) / HEAD_R, q.dot(HU) / HEAD_R, q.dot(HS) / HEAD_R
+    d = Vector((a_, s_ * 1.15, u_)).normalized()               # a little narrower across than up and down
+    ang = math.acos(max(-1.0, min(1.0, d.dot(FACE_DIR))))
+    face_edge = ang - math.radians(62)                          # outside the oval: hair
+    bangs = u_ - 0.42                                           # above the bangs: hair
+    return min(max(face_edge * 1.6, bangs), u_ + 0.75)
+hair_a = me_d.attributes.new("hair", "FLOAT", "POINT"); eye_a = me_d.attributes.new("eye", "FLOAT", "POINT")
+for v in me_d.vertices:
+    mk = part_of_vert.get(v.index, "")
+    hair_a.data[v.index].value = min(max(0.5 + hair_field(v.co) * 2.0, 0), 1) if mk.startswith("headmark") else 0.0
+    eye_a.data[v.index].value = 0.5 if mk.startswith("eyemark") else 1.0 if mk.startswith("irismark") else 0.0
+
+# unwrap her
+bpy.ops.object.select_all(action="DESELECT"); dancer.select_set(True); bpy.context.view_layer.objects.active = dancer
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.smart_project(angle_limit=math.radians(60), island_margin=0.004)
+bpy.ops.object.mode_set(mode="OBJECT")
+# the tutu's big discs would take most of the texture: give them a third of their share, so she gets the detail
+uvl_ = me_d.uv_layers.active
+tutu_mi = {i for i, n in marks.items() if n.startswith("tutu")}
+for poly in me_d.polygons:
+    if poly.material_index in tutu_mi:
+        for li in poly.loop_indices: uvl_.data[li].uv *= 0.58
+bpy.ops.object.mode_set(mode="EDIT"); bpy.ops.mesh.select_all(action="SELECT")
+bpy.ops.uv.select_all(action="SELECT")
+bpy.ops.uv.pack_islands(rotate=True, margin=0.004)
+bpy.ops.object.mode_set(mode="OBJECT")
+
+TEX = 1024
+paint_img = bpy.data.images.new("theresia_paint", TEX, TEX)
+bake = bpy.data.materials.new("paint_bake"); bake.use_nodes = True
+nt = bake.node_tree; N = nt.nodes; Lk = nt.links.new
+for n in list(N): N.remove(n)
+out = N.new("ShaderNodeOutputMaterial"); em = N.new("ShaderNodeEmission"); Lk(em.outputs[0], out.inputs["Surface"])
+geo = N.new("ShaderNodeNewGeometry")
+def noise_node(vec, scale, detail, rough, distort=0.0):
+    n = N.new("ShaderNodeTexNoise"); n.inputs["Scale"].default_value = scale; n.inputs["Detail"].default_value = detail
+    n.inputs["Roughness"].default_value = rough; n.inputs["Distortion"].default_value = distort
+    Lk(vec, n.inputs["Vector"]); return n
+def scaled(vec, sx, sy, sz):
+    m = N.new("ShaderNodeVectorMath"); m.operation = "MULTIPLY"; m.inputs[1].default_value = (sx, sy, sz); Lk(vec, m.inputs[0]); return m.outputs[0]
+def math_node(op, a, b=None, val=None):
+    m = N.new("ShaderNodeMath"); m.operation = op
+    if isinstance(a, float): m.inputs[0].default_value = a
+    else: Lk(a, m.inputs[0])
+    if b is not None: Lk(b, m.inputs[1])
+    elif val is not None: m.inputs[1].default_value = val
+    return m.outputs[0]
+pos = geo.outputs["Position"]
+smear = noise_node(pos, 26, 7, 0.62, 0.4)                        # the big ragged patches
+streak = noise_node(scaled(pos, 1, 1, 0.3), 40, 6, 0.7, 0.2)      # drawn downward, like dragged paint
+grain = noise_node(scaled(pos, 1, 1, 0.5), 420, 3, 0.8)           # the dry brush's grain
+v = math_node("ADD", math_node("MULTIPLY", smear.outputs["Fac"], val=0.62), math_node("MULTIPLY", streak.outputs["Fac"], val=0.38))
+v = math_node("ADD", v, math_node("MULTIPLY", math_node("SUBTRACT", grain.outputs["Fac"], val=0.5), val=0.22))
+ramp = N.new("ShaderNodeValToRGB"); Lk(v, ramp.inputs["Fac"])
+def lin(c): return tuple(((x / 255) / 12.92 if x / 255 <= 0.04045 else ((x / 255 + 0.055) / 1.055) ** 2.4) for x in c) + (1,)
+cr = ramp.color_ramp; cr.interpolation = "LINEAR"
+stops = [(0.0, (168, 165, 166)), (0.44, (156, 152, 154)), (0.50, (148, 144, 146)),     # the pale statue: the sprite's grey
+         (0.53, (126, 108, 112)), (0.58, (104, 84, 89)), (0.68, (88, 66, 72)), (1.0, (72, 50, 56))]   # the smears
+cr.elements[0].position, cr.elements[0].color = stops[0][0], lin(stops[0][1])
+cr.elements[1].position, cr.elements[1].color = stops[-1][0], lin(stops[-1][1])
+for pos_, col in stops[1:-1]:
+    e = cr.elements.new(pos_); e.color = lin(col)
+def attr(name):
+    a = N.new("ShaderNodeAttribute"); a.attribute_name = name; return a.outputs["Fac"]
+def mix_to(base, col, fac_socket, lo, hi):
+    """base -> col as fac goes lo -> hi (a crisp, smooth edge)."""
+    mr = N.new("ShaderNodeMapRange"); mr.inputs["From Min"].default_value = lo; mr.inputs["From Max"].default_value = hi
+    mr.clamp = True; Lk(fac_socket, mr.inputs["Value"])
+    mx = N.new("ShaderNodeMix"); mx.data_type = "RGBA"
+    Lk(mr.outputs["Result"], mx.inputs["Factor"]); Lk(base, mx.inputs["A"]); mx.inputs["B"].default_value = lin(col)
+    return mx.outputs["Result"]
+col = ramp.outputs["Color"]
+col = mix_to(col, (8, 6, 6), attr("hair"), 0.46, 0.54)               # her hair: black
+col = mix_to(col, (214, 208, 202), attr("eye"), 0.2, 0.3)            # the whites of her eyes
+col = mix_to(col, (14, 10, 10), attr("eye"), 0.7, 0.8)               # irises
+Lk(col, em.inputs["Color"])
+tex = N.new("ShaderNodeTexImage"); tex.image = paint_img; N.active = tex; tex.select = True
+me_d.materials.clear(); me_d.materials.append(bake)
+for poly in me_d.polygons: poly.material_index = 0
+
+sc.render.engine = "CYCLES"; sc.cycles.samples = 1; sc.cycles.device = "CPU"
+sc.render.bake.margin = 6
+bpy.ops.object.bake(type="EMIT")
 paint_img.filepath_raw = os.path.join(SRC, "paint.png"); paint_img.file_format = "PNG"; paint_img.save()
+
+# for the game (and the previews): just the painted texture
 paint = bpy.data.materials.new("paint"); paint.use_nodes = True
 pb = paint.node_tree.nodes.get("Principled BSDF"); pt = paint.node_tree.nodes.new("ShaderNodeTexImage")
 pt.image = paint_img; pt.interpolation = "Linear"
-paint.node_tree.links.new(pt.outputs["Color"], pb.inputs["Base Color"]); pb.inputs["Roughness"].default_value = 0.75
-def ramp_uv(u, row): return (min(max(u, 0.5 / RW), 1 - 0.5 / RW), 1 - (row * 4 + 2) / RH)
-
-from mathutils import noise
-marks = {i: m.name for i, m in enumerate(dancer.data.materials) if m}
-mark_of = {p.index: marks.get(p.material_index, "") for p in dancer.data.polygons}
-head_faces = {i for i, n in mark_of.items() if n.startswith("headmark")}
-dancer.data.materials.clear(); dancer.data.materials.append(paint)
-def bloodied(co):
-    """How bloodied a spot is: splotches a centimetre or two across, running a little downward. 0.5 is the edge."""
-    q = co
-    b = noise.noise(Vector((q.x * 50, q.y * 50, q.z * 22))) * 0.7 + noise.noise(q * 120) * 0.25
-    return 0.5 + (b - 0.2) * 1.6
-def is_hair(c):
-    q = c - HEAD_C
-    a_, u_, s_ = q.dot(HF) / HEAD_R, q.dot(HU) / HEAD_R, q.dot(HS) / HEAD_R
-    # the face: the front, below the hairline, between the temples; the rest of the head is hair, swept into the bun
-    return (u_ > -0.5 and ((q.length > 1.3 * HEAD_R and u_ > 0) or a_ < 0.3)) or u_ > 0.45 - 0.2 * a_         or (abs(s_) > 0.5 and u_ > -0.35 and a_ < 0.75)
-uvl = dancer.data.uv_layers.new(name="UVMap")
-for poly in dancer.data.polygons:
-    poly.use_smooth = True; poly.material_index = 0
-    mk = mark_of[poly.index]
-    row = 2 if mk.startswith("eyemark") else 3 if mk.startswith("irismark") else           1 if poly.index in head_faces and is_hair(poly.center) else 0
-    for li in poly.loop_indices:
-        co = dancer.data.vertices[dancer.data.loops[li].vertex_index].co
-        uvl.data[li].uv = ramp_uv(bloodied(co) if row == 0 else 0.25, row)
+paint.node_tree.links.new(pt.outputs["Color"], pb.inputs["Base Color"]); pb.inputs["Roughness"].default_value = 0.8
+me_d.materials.clear(); me_d.materials.append(paint)
+for poly in me_d.polygons: poly.material_index = 0; poly.use_smooth = True
 
 # two models: the box, and what turns on it (the dancer on her pin), both about the same origin (export with "keep")
 root = link(bpy.data.objects.new("Theresia", None))
