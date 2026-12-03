@@ -119,8 +119,8 @@ namespace LobCorpItems
 
             const string h = "Shelter from the 27th of March";
             ShelterChance = Config.Bind(h, "ChancePerLevel", 0.3f, new ConfigDescription("Chance its door turns up in a level, set into a bare wall (it isn't loot: it takes no valuable's place).", new AcceptableValueRange<float>(0f, 1f)));
-            ShelterSafeSeconds = Config.Bind(h, "SafeSeconds", 30f, "How long anyone can stay inside before everything outside breaks out (and again every this many seconds while anyone stays).");
-            ShelterMaxMonsters = Config.Bind(h, "MaxMonsters", 100, "Most monsters it can let loose in one level, in all.");
+            ShelterSafeSeconds = Config.Bind(h, "SafeSeconds", 30f, "How long anyone can stay inside before the dangerous monsters break out (and again every this many seconds while anyone stays).");
+            ShelterMaxMonsters = Config.Bind(h, "MaxMonsters", 100, "Most monsters it can let loose in one level, in all (each breach lets out one of every tier 2 and tier 3 monster).");
             ShelterHealPerSecond = Config.Bind(h, "HealPerSecond", 1f, "Health that slowly comes back each second inside.");
 
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));

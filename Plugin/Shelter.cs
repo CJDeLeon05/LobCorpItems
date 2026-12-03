@@ -236,21 +236,30 @@ namespace LobCorpItems
             }
         }
 
-        /// <summary>Host: every kind of monster there is breaks out, somewhere away from the players outside.</summary>
+        /// <summary>Host: the dangerous ones break out, one of each tier 2 and tier 3 monster, somewhere away from the
+        /// players outside. They come out a few at a time, not all in one frame.</summary>
         void Breach()
         {
-            int cap = Plugin.ShelterMaxMonsters.Value;
-            if (let_out >= cap) return;
+            if (let_out >= Plugin.ShelterMaxMonsters.Value || !EnemyDirector.instance) return;
+            var kinds = new List<EnemySetup>();
+            foreach (var list in new[] { EnemyDirector.instance.enemiesDifficulty2, EnemyDirector.instance.enemiesDifficulty3 })
+                if (list != null) foreach (var e in list) if (e && !kinds.Contains(e)) kinds.Add(e);
+            StartCoroutine(LetOut(kinds));
+            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(BreachRPC), RpcTarget.All);
+            else BreachRPC();
+        }
+
+        System.Collections.IEnumerator LetOut(List<EnemySetup> kinds)
+        {
             var points = LevelGenerator.Instance ? LevelGenerator.Instance.LevelPathPoints : null;
-            if (points == null || points.Count == 0) return;
-            var outside = new List<Vector3>();
-            foreach (var p in SemiFunc.PlayerGetList())
-                if (p && !p.isDisabled && p.photonView && !inside.Contains(p.photonView.ViewID)) outside.Add(p.transform.position);
+            if (points == null || points.Count == 0) yield break;
             int before = let_out;
-            foreach (var setup in REPOLib.Modules.Enemies.AllEnemies)
+            foreach (var setup in kinds)
             {
-                if (let_out >= cap) break;
-                if (!setup) continue;
+                if (let_out >= Plugin.ShelterMaxMonsters.Value) break;
+                var outside = new List<Vector3>();
+                foreach (var p in SemiFunc.PlayerGetList())
+                    if (p && !p.isDisabled && p.photonView && !inside.Contains(p.photonView.ViewID)) outside.Add(p.transform.position);
                 Vector3 at = default; bool found = false;
                 for (int k = 0; k < 20 && !found; k++)
                 {
@@ -259,17 +268,16 @@ namespace LobCorpItems
                     at = lp.transform.position; found = true;
                     foreach (var o in outside) if (Vector3.Distance(o, at) < 15f) { found = false; break; }
                 }
-                if (!found) { var lp = points[Random.Range(0, points.Count)]; if (!lp) continue; at = lp.transform.position; }
+                if (!found) { var lp = points[Random.Range(0, points.Count)]; if (lp) at = lp.transform.position; else continue; }
                 try
                 {
                     var made = REPOLib.Modules.Enemies.SpawnEnemy(setup, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), false);
                     let_out += made != null && made.Count > 0 ? made.Count : 1;
                 }
                 catch (System.Exception e) { Plugin.Log.LogWarning($"Shelter: {setup.name} would not come out: {e.Message}"); let_out++; }
+                yield return new WaitForSeconds(0.4f);
             }
-            Plugin.Log.LogInfo($"Shelter from the 27th of March: everything breaks out ({let_out - before} monsters, {let_out} in all).");
-            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(BreachRPC), RpcTarget.All);
-            else BreachRPC();
+            Plugin.Log.LogInfo($"Shelter from the 27th of March: the dangerous ones break out ({let_out - before} monsters, {let_out} in all).");
         }
 
         static void Forget(PlayerAvatar p)
