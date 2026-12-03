@@ -16,7 +16,7 @@ namespace LobCorpItems
         internal static void BuildAndRegister()
         {
             var go = Loot.CloneValuable(Loot.Big, LootName, out var baseMat, out var box);
-            Loot.Feel(go, "Heavy", "Strong", null);
+            Loot.Feel(go, "Medium", "Strong", null);
 
             var model = new GameObject("One Sin Model") { layer = go.layer };
             model.transform.SetParent(go.transform, false);
@@ -103,7 +103,10 @@ namespace LobCorpItems
         {
             if (!SemiFunc.IsMasterClientOrSingleplayer() || !SemiFunc.RunIsLevel() || !grab || !grab.rb) return;
             var rb = grab.rb;
-            if (Held || rb.isKinematic || InCart) return;
+            // Held, he stays weightless (he floats in your hands, rather than dropping like the lump he is);
+            // let go, and he finds his height again.
+            if (Held) { grab.OverrideZeroGravity(0.2f); return; }
+            if (rb.isKinematic || InCart) return;
 
             float ground = Nearest(rb.position + Vector3.up * 0.3f, Vector3.down, 3.5f, out bool hasGround);
             if (!hasGround) return;   // over a drop: let him fall

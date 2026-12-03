@@ -34,7 +34,7 @@ namespace LobCorpItems
             OneSinSpawns = Config.Bind(s, "SpawnsInLevels", true, "Levels can place him like any other valuable. Takes effect after a restart.");
             OneSinValueMin = Config.Bind(s, "ValueMin", 4000, "Lowest value. Takes effect after a restart.");
             OneSinValueMax = Config.Bind(s, "ValueMax", 6000, "Highest value. Takes effect after a restart.");
-            OneSinHover = Config.Bind(s, "HoverHeight", 0.5f, "How high above the floor his lowest point floats (metres). He is about 1.1 m tall.");
+            OneSinHover = Config.Bind(s, "HoverHeight", 1.05f, "How high above the floor his lowest point floats (metres). He is about 1.1 m tall.");
             OneSinRange = Config.Bind(s, "Range", 3f, "How close you must be to confess (metres).");
             OneSinKneelSeconds = Config.Bind(s, "ConfessSeconds", 2f, "How long you must crouch and look down.");
             OneSinHeal = Config.Bind(s, "Heal", 20, "Health restored by a confession (stamina is refilled too).");

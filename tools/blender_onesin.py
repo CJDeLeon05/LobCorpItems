@@ -118,7 +118,8 @@ def is_tooth(c):
 HOLES = [((0.045, 0.163), (0.031, 0.023), -0.112), ((-0.045, 0.163), (0.031, 0.023), -0.112), ((0.0, 0.113), (0.012, 0.019), -0.125)]
 def in_hole(c):
     x, y, z = g(c)
-    return any(((x - hx) / rx) ** 2 + ((z - hz) / rz) ** 2 < 1 and y > rim for (hx, hz), (rx, rz), rim in HOLES)
+    # only the socket itself, from the rim a few cm in: the back of the skull lines up with the holes too
+    return any(((x - hx) / rx) ** 2 + ((z - hz) / rz) ** 2 < 1 and rim < y < rim + 0.06 for (hx, hz), (rx, rz), rim in HOLES)
 
 # how open each face is: rays out over its hemisphere; the ones that get away
 from mathutils.bvhtree import BVHTree
@@ -273,6 +274,13 @@ for o in PARTS:
     # outline on the cross and crown only: on the skull it would show along its bone seams
     if o is crown_o or o in cross: add_outline(o, 0.006 if o is crown_o else 0.008)
 
+# The source skull leans back, chin out: turn the head (and all that's fitted to it) chin-down to sit upright in the cross.
+HEAD_PITCH = 18.0
+HEAD_PIVOT = Vector((0, 0.0, -0.05))
+R = Matrix.Translation(HEAD_PIVOT) @ Matrix.Rotation(math.radians(-HEAD_PITCH), 4, "X") @ Matrix.Translation(-HEAD_PIVOT)
+for o in PARTS:
+    if o not in cross: o.matrix_world = R @ o.matrix_world
+
 root = link(bpy.data.objects.new("OneSin", None))
 for o in PARTS: o.parent = root
 
@@ -325,6 +333,8 @@ shot("onesin_front.png", (0.75, 2.6, 1.2), (0, 0, 0.95), 55)
 jaw_open(24)
 shot("onesin_jaw_open.png" if SPLIT_JAW else "onesin_face.png", (0.0, 2.4, 0.95), (0, 0, 0.92), 60)
 jaw_open(0)
+shot("onesin_side.png", (2.8, 0.0, 0.95), (0, 0, 0.95), 55)       # from his left: is the skull upright in the cross?
+shot("onesin_back.png", (0.4, -2.6, 1.1), (0, 0, 0.95), 55)
 # with a semibot, him floating at head height
 fl.hide_render = False
 root.location = (0, 0, 1.45)

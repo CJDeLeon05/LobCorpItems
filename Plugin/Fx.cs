@@ -61,8 +61,16 @@ namespace LobCorpItems
                 m = new Material(Template) { name = "LobCorp FX " + tex };
                 foreach (var p in TexProps)
                     if (m.HasProperty(p)) { m.SetTexture(p, t); m.SetTextureScale(p, Vector2.one); m.SetTextureOffset(p, Vector2.zero); }
-                foreach (var p in new[] { "_Color", "_TintColor", "_BaseColor" })
-                    if (m.HasProperty(p)) m.SetColor(p, p == "_TintColor" ? new Color(0.5f, 0.5f, 0.5f, 0.5f) : Color.white);
+                // Every colour the borrowed material has goes neutral (the laser's is blue), so the texture's own
+                // colour and the particles' colour are what show.
+                var sh = m.shader;
+                for (int i = 0; i < sh.GetPropertyCount(); i++)
+                {
+                    if (sh.GetPropertyType(i) != UnityEngine.Rendering.ShaderPropertyType.Color) continue;
+                    string n = sh.GetPropertyName(i);
+                    if (n.Contains("Emission")) continue;
+                    m.SetColor(n, n == "_TintColor" ? new Color(0.5f, 0.5f, 0.5f, 0.5f) : Color.white);
+                }
                 if (m.HasProperty("_TilingX")) { m.SetFloat("_TilingX", 1f); m.SetFloat("_TilingY", 1f); }
                 if (m.HasProperty("_OffsetX")) { m.SetFloat("_OffsetX", 0f); m.SetFloat("_OffsetY", 0f); }
                 if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.black);
