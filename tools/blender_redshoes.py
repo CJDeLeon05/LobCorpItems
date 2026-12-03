@@ -135,13 +135,12 @@ def sides(t, arch=True):
     inn *= 1 - 0.12 * smooth(0.72, 1.0, t)
     return out, inn
 
-FLARE = 0.004    # the walls lean out this far by the top edge, so the opening is wide
+FLARE = 0.007    # the walls lean out this far by the top edge, so the opening is wide
 
 def uppers(t):
-    """Half-widths of the top edge: not the footprint but a plain smooth curve round it (no arch), a little wider."""
-    so, si = sides(t, arch=False)
+    """Half-widths of the top edge: the footprint's own outline, set out by FLARE, so the walls lean open."""
     o, i = sides(t)
-    return max(so, o) + FLARE, max(si, i) + FLARE
+    return o + FLARE, i + FLARE
 
 def height(t):
     """Top of the last: instep height back to the heel, sloping smoothly down to the toes."""
