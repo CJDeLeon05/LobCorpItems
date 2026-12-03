@@ -276,8 +276,13 @@ parts.append(ball("d_shoulder_b", 110, 145, -11, 8.5))
 parts.append(limb("d_arm_up", [(92, 142), (74, 88), (63, 36), (58, 8)], 13, 9, rmax=6.5, reach=3, passes=8))
 parts.append(limb("d_arm_out", [(114, 146), (172, 128), (232, 112), (252, 103)], -13, -9, rmax=7.5))
 # the standing leg, and the one raised behind in arabesque
-parts.append(limb("d_leg_stand", [(101, 214), (106, 300), (108, 386), (108, 423)], 7, 4, rmax=15))
-parts.append(limb("d_leg_up", [(117, 214), (205, 222), (285, 216), (323, 214)], -7, -4, rmax=14))
+# the pelvis and her bottom (under the tutu, behind: her back is toward +x in the drawing's pixels), the legs grow
+# out of them
+parts.append(ball("d_pelvis", 104, 206, 0, 13.5, sy=1.35, sz=0.85))
+parts.append(ball("d_bum_a", 113, 214, 7, 9.5, sx=1.0, sy=0.95, sz=1.05))
+parts.append(ball("d_bum_b", 113, 214, -7, 9.5, sx=1.0, sy=0.95, sz=1.05))
+parts.append(limb("d_leg_stand", [(102, 207), (106, 300), (108, 386), (108, 423)], 7, 4, rmax=14))
+parts.append(limb("d_leg_up", [(110, 210), (205, 222), (285, 216), (323, 214)], -8, -4, rmax=13))
 
 # the tutu: a full round disc of stiff layered net round her hips, its edge cut in points, tilted as drawn
 TUTU_C = (102, 198)                                         # its middle, in the drawing
@@ -330,43 +335,55 @@ bpy.ops.object.join()
 dancer = bpy.context.view_layer.objects.active; dancer.name = "theresia_dancer"
 # Her paint, redrawn: as in the game she is a pale statue, smeared with old blood, and her hair is black. The colours
 # are the sprite's own (its main colours, quantised).
-PAINT = [
-    # a dusky grey-mauve, as the sprite reads (its flat colours, a shade down: lit, they come out lighter)
-    mat("statue_light", (140, 132, 134), 0.75), mat("statue", (118, 110, 113), 0.75), mat("statue_shade", (94, 86, 90), 0.75),
-    mat("stain_pale", (124, 100, 104), 0.6), mat("stain", (96, 62, 68), 0.5), mat("stain_deep", (62, 36, 40), 0.45),
-    mat("hair", (22, 17, 17), 0.6), mat("eye", (214, 208, 202), 0.3), mat("iris", (28, 20, 20), 0.3),
-]
+# Her paint, redrawn: one even statue colour (the sprite's dusky grey-mauve), splotched with red, and black hair.
+# Painted through a small ramp texture: each corner of each face gets a place on the ramp from how bloodied that spot
+# is, so the splotches' edges run smoothly across the faces instead of following them.
+#   row 0: statue -> red (u = how bloodied); row 1: hair; row 2: the whites of the eyes; row 3: irises
+STATUE, RED, RED_DEEP = (128, 119, 122), (122, 40, 44), (78, 20, 24)
+HAIR, EYE, IRIS = (22, 17, 17), (214, 208, 202), (28, 20, 20)
+RW, RH = 64, 16
+ramp = np.zeros((RH, RW, 4)); ramp[..., 3] = 1
+lin = lambda c: [((v / 255) / 12.92 if v / 255 <= 0.04045 else ((v / 255 + 0.055) / 1.055) ** 2.4) for v in c]
+for x in range(RW):
+    u = (x + 0.5) / RW
+    if u < 0.5: col = STATUE
+    else:
+        t = (u - 0.5) / 0.5                                 # past the edge: red, darker toward the middle of a splotch
+        col = tuple(RED[i] + (RED_DEEP[i] - RED[i]) * t for i in range(3))
+    ramp[0:4, x, :3] = lin(col)
+for row, col in ((1, HAIR), (2, EYE), (3, IRIS)): ramp[row * 4:row * 4 + 4, :, :3] = lin(col)
+paint_img = bpy.data.images.new("theresia_paint", RW, RH)
+paint_img.pixels = ramp[::-1].ravel()                        # Blender's rows run bottom up
+paint_img.filepath_raw = os.path.join(SRC, "paint.png"); paint_img.file_format = "PNG"; paint_img.save()
+paint = bpy.data.materials.new("paint"); paint.use_nodes = True
+pb = paint.node_tree.nodes.get("Principled BSDF"); pt = paint.node_tree.nodes.new("ShaderNodeTexImage")
+pt.image = paint_img; pt.interpolation = "Linear"
+paint.node_tree.links.new(pt.outputs["Color"], pb.inputs["Base Color"]); pb.inputs["Roughness"].default_value = 0.75
+def ramp_uv(u, row): return (min(max(u, 0.5 / RW), 1 - 0.5 / RW), 1 - (row * 4 + 2) / RH)
+
 from mathutils import noise
 marks = {i: m.name for i, m in enumerate(dancer.data.materials) if m}
 mark_of = {p.index: marks.get(p.material_index, "") for p in dancer.data.polygons}
 head_faces = {i for i, n in mark_of.items() if n.startswith("headmark")}
-dancer.data.materials.clear()                  # (this resets every face to the first material: paint after)
-for m in PAINT: dancer.data.materials.append(m)
-img = np.array(bpy.data.images.load(os.path.join(SRC, "atlas.png")).pixels[:]).reshape(AH, AW, 4)[::-1]   # top row first
-def dark(px, py):
-    x, y = int(round(px)), int(round(py))
-    if not (0 <= x < cols and 0 <= y < rows) or not mask[y, x]: return False
-    c = img[oy + y, ox + x]
-    return c[0] + c[1] + c[2] < 0.25 * 3 * 0.35
+dancer.data.materials.clear(); dancer.data.materials.append(paint)
+def bloodied(co):
+    """How bloodied a spot is: splotches a centimetre or two across, running a little downward. 0.5 is the edge."""
+    q = co
+    b = noise.noise(Vector((q.x * 50, q.y * 50, q.z * 22))) * 0.7 + noise.noise(q * 120) * 0.25
+    return 0.5 + (b - 0.2) * 1.6
+def is_hair(c):
+    q = c - HEAD_C
+    a_, u_, s_ = q.dot(HF) / HEAD_R, q.dot(HU) / HEAD_R, q.dot(HS) / HEAD_R
+    # the face: the front, below the hairline, between the temples; the rest of the head is hair, swept into the bun
+    return (u_ > -0.5 and ((q.length > 1.3 * HEAD_R and u_ > 0) or a_ < 0.3)) or u_ > 0.45 - 0.2 * a_         or (abs(s_) > 0.5 and u_ > -0.35 and a_ < 0.75)
+uvl = dancer.data.uv_layers.new(name="UVMap")
 for poly in dancer.data.polygons:
-    poly.use_smooth = True
-    c = poly.center
-    if mark_of[poly.index].startswith("eyemark"): poly.material_index = 7; continue
-    if mark_of[poly.index].startswith("irismark"): poly.material_index = 8; continue
-    if poly.index in head_faces:
-        # hair, drawn back into a bun: all but her face (the front, +x, below the hairline) and the bun
-        q = c - HEAD_C
-        a_, u_ = q.dot(HF) / HEAD_R, q.dot(HU) / HEAD_R
-        s_ = q.dot(HS) / HEAD_R
-        # the face: the front, below the hairline, between the temples; the rest is hair
-        if u_ > -0.5 and ((q.length > 1.3 * HEAD_R and u_ > 0) or a_ < 0.3) or u_ > 0.45 - 0.2 * a_ or (abs(s_) > 0.5 and u_ > -0.35 and a_ < 0.75):
-            poly.material_index = 6; continue
-    q = c * 1.0
-    # blood: blotches of a centimetre or two, with darker hearts, and runs that streak downward
-    blood = noise.noise(Vector((q.x * 55, q.y * 55, q.z * 22))) * 0.7 + noise.noise(q * 140) * 0.35
-    if blood > 0.38: poly.material_index = 5 if blood > 0.72 else 4 if blood > 0.52 else 3; continue
-    tone = noise.noise(q * 30 + Vector((5, 5, 5))) + noise.noise(q * 90) * 0.4
-    poly.material_index = 0 if tone > 0.45 else 2 if tone < -0.1 else 1      # mottled all over, as in the sprite
+    poly.use_smooth = True; poly.material_index = 0
+    mk = mark_of[poly.index]
+    row = 2 if mk.startswith("eyemark") else 3 if mk.startswith("irismark") else           1 if poly.index in head_faces and is_hair(poly.center) else 0
+    for li in poly.loop_indices:
+        co = dancer.data.vertices[dancer.data.loops[li].vertex_index].co
+        uvl.data[li].uv = ramp_uv(bloodied(co) if row == 0 else 0.25, row)
 
 # two models: the box, and what turns on it (the dancer on her pin), both about the same origin (export with "keep")
 root = link(bpy.data.objects.new("Theresia", None))
