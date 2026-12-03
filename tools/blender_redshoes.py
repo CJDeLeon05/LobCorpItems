@@ -123,7 +123,7 @@ INSTEP_H = at(0.5, 2) + ROOM
 TOE_H = at(0.78, 2) + ROOM
 print("SIZES ball at %.2f, ball %.3f m, heel %.3f m, instep %.3f m, toes %.3f m" % (BALL_T, 2 * BALL_W, 2 * HEEL_W, INSTEP_H, TOE_H))
 
-def sides(t):
+def sides(t, arch=True):
     """The sole's half-widths at t (0 heel .. 1 toe): (+x, the outside of a right shoe; -x, the inside). A footprint,
     drawn: a narrow round heel; the outside runs nearly straight out to the little toe's joint; the inside curves in
     at the arch, then swells to the big toe's joint, further forward; the toe slants back from the big toe."""
@@ -131,11 +131,17 @@ def sides(t):
     out = heel + (BALL_W * 0.95 - heel) * smooth(0.18, 0.62, t)
     out *= 1 - 0.42 * smooth(0.62, 1.0, t) ** 1.2
     inn = heel + (BALL_W * 1.06 - heel) * smooth(0.18, 0.72, t)
-    inn -= 0.013 * math.exp(-((t - 0.42) / 0.13) ** 2)           # the arch
+    if arch: inn -= 0.013 * math.exp(-((t - 0.42) / 0.13) ** 2)           # the arch
     inn *= 1 - 0.12 * smooth(0.72, 1.0, t)
     return out, inn
 
 FLARE = 0.004    # the walls lean out this far by the top edge, so the opening is wide
+
+def uppers(t):
+    """Half-widths of the top edge: not the footprint but a plain smooth curve round it (no arch), a little wider."""
+    so, si = sides(t, arch=False)
+    o, i = sides(t)
+    return max(so, o) + FLARE, max(si, i) + FLARE
 
 def height(t):
     """Top of the last: instep height back to the heel, sloping smoothly down to the toes."""
@@ -160,7 +166,8 @@ def section(theta, wr, wl, h, t):
     cx, cz = math.sin(theta), math.cos(theta)
     w = wr if cx >= 0 else wl
     vamp = smooth(0.6, 0.8, t)
-    up = w + FLARE * (1 - vamp)               # half-width at the top of the wall
+    ur, ul = uppers(t)
+    up = w + ((ur if cx >= 0 else ul) - w) * (1 - vamp)     # half-width at the top of the wall
     p = 0.22 + 0.6 * vamp                     # small: straight walls; near 1: a round dome
     if cz >= 0: return up * math.copysign(abs(cx) ** p, cx), h * 0.25 + h * 0.75 * cz ** 0.8
     return math.copysign(abs(cx) ** 0.35, cx) * (w + (up - w) * (1 - abs(cz))), h * 0.25 * (1 - abs(cz) ** 0.5)
