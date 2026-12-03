@@ -231,11 +231,12 @@ NECK_DROP = 5                           # pixels: the head sits this much lower 
 HEAD_C, HEAD_R, HEAD_TILT = to3d(108, 104 + NECK_DROP, 0), 17.5 * S, math.radians(25)
 HF = Vector((math.cos(HEAD_TILT), 0, math.sin(HEAD_TILT))); HS = Vector((0, 1, 0)); HU = Vector((-math.sin(HEAD_TILT), 0, math.cos(HEAD_TILT)))
 EYES = [(0.80, side * 0.32, 0.02) for side in (1, -1)]       # f, s, u on the unit head
+EYE_W, EYE_H = 0.19, 0.085                                    # the almond's half-width and half-height
 def smooth01(e0, e1, x):
     t = min(max((x - e0) / (e1 - e0), 0), 1); return t * t * (3 - 2 * t)
 def human_head(name):
     bm = bmesh.new()
-    bmesh.ops.create_uvsphere(bm, u_segments=48, v_segments=32, radius=1)
+    bmesh.ops.create_uvsphere(bm, u_segments=192, v_segments=128, radius=1)   # fine enough for the eyes' pointed corners
     for v in bm.verts:
         a, b, c = v.co.x, v.co.y, v.co.z                     # sphere x -> forward, y -> side, z -> up
         a *= 1.0; b *= 0.80; c *= 1.12                       # a head is taller than deep, deeper than wide
@@ -246,30 +247,45 @@ def human_head(name):
             a *= 1 - 0.08 * (1 - b * b)                      # the face is flatter than the skull
             a += 0.04 * low * max(0, 1 - abs(b) * 2)        # a little chin
         p = Vector((a, b, c))
-        for ef, es, eu in EYES:                              # eye sockets
-            d = (p - Vector((ef, es, eu))).length
-            p -= p.normalized() * 0.07 * math.exp(-(d / 0.16) ** 2)
+        for ef, es, eu in EYES:                              # eye sockets: almonds, pointed at both corners
+            if p.x < 0.3: continue
+            ds = p.y - es
+            du = p.z - eu - 0.22 * ds * math.copysign(1, es)    # the outer corners lift a little
+            t = ds / EYE_W
+            lens = EYE_H * max(1 - t * t, 0.02)                  # the almond's half-height across it
+            g = max(abs(t), abs(du) / lens)                      # 1 on the almond's edge
+            # carved, as a statue's are: the eye fills the almond, gently rounded, sunk most at its rim (the lids' line)
+            sink = 0.04 + 0.05 * g * g if g < 1 else 0.09 * (1 - smooth01(1.0, 1.45, g))
+            p -= p.normalized() * sink
         v.co = HEAD_C + (HF * p.x + HS * p.y + HU * p.z) * HEAD_R
+    # soften the carving's rims, so the lids' line reads as one clean crease, not a row of steps
+    front = [v for v in bm.verts if (v.co - HEAD_C).dot(HF) > 0.4 * HEAD_R]
+    for _ in range(3): bmesh.ops.smooth_vert(bm, verts=front, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
     o = obj_from_bm(name, bm, [], smooth=True)
     return o
 parts.append(human_head("d_head"))
 for k, (ef, es, eu) in enumerate(EYES):
-    at = HEAD_C + (HF * (ef - 0.13) + HS * es + HU * eu) * HEAD_R
+    at = HEAD_C + (HF * (ef - 0.165) + HS * es + HU * eu) * HEAD_R
     look = HF * 0.085 * HEAD_R
-    for nm, r_, off, sq in (("d_eye", 0.14, 0, 1.0), ("d_iris", 0.075, 1, 0.45)):
-        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=r_ * HEAD_R)
-        bmesh.ops.scale(bm, vec=(sq, 1, 1), verts=bm.verts)
+    for nm, r_, off, sq in ():                            # no separate eyeballs: they're carved into the head
+        bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=24, v_segments=16, radius=r_ * HEAD_R)
+        bmesh.ops.scale(bm, vec=(sq, 1.15, 0.62), verts=bm.verts)          # almond-wide, low
         bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-HEAD_TILT, 3, "Y"), verts=bm.verts)
         bmesh.ops.translate(bm, vec=at + look * off, verts=bm.verts)
         parts.append(obj_from_bm(f"{nm}{k}", bm, [], smooth=True))
-# a little nose, as in the drawing: on the front of her face, tipped up with her face
-nose_at = HEAD_C + (HF * 0.84 + HU * -0.2) * HEAD_R
-bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=12, radius=0.075 * HEAD_R)
-bmesh.ops.scale(bm, vec=(1.6, 0.8, 1.5), verts=bm.verts)
-bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-HEAD_TILT + math.radians(-20), 3, "Y"), verts=bm.verts)
-bmesh.ops.translate(bm, vec=nose_at, verts=bm.verts)
-parts.append(obj_from_bm("d_nose", bm, [], smooth=True))
-EAR_F, EAR_U = 0.04, -0.12                                    # where the ears sit, in head radii
+# a little anime nose: a small wedge, a sharp ridge running down to a pointed tip, flat underneath
+NOSE = [(0.86, 0.0, -0.02),      # top of the bridge, between the eyes
+        (0.84, 0.075, -0.33),    # nostril corners
+        (0.84, -0.075, -0.33),
+        (1.03, 0.0, -0.31),      # the tip
+        (0.74, 0.0, -0.18)]      # inside the face, to close it
+bm = bmesh.new()
+nv = [bm.verts.new(HEAD_C + (HF * f + HS * s_ + HU * u) * HEAD_R) for f, s_, u in NOSE]
+for a_, b_, c_ in ((0, 3, 1), (0, 2, 3), (1, 3, 2), (0, 1, 4), (0, 4, 2), (1, 2, 4)):
+    bm.faces.new((nv[a_], nv[b_], nv[c_]))
+bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+parts.append(obj_from_bm("d_nose", bm, [], smooth=False))
+EAR_F, EAR_U = 0.20, -0.12                                    # where the ears sit, in head radii
 # ears: stylised flat ovals on the sides of the head, a little behind the middle, leaning back with the head
 for k, side in enumerate((1, -1)):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=HEAD_R)
@@ -280,7 +296,7 @@ for k, side in enumerate((1, -1)):
             v.co.y *= 0.55 + 0.45 * min(1.0, r2 * 1.6)
     bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-15), 3, "Y"), verts=bm.verts)
     basis = Matrix((HF, HS, HU)).transposed()
-    bmesh.ops.transform(bm, matrix=Matrix.Translation(HEAD_C + (HF * EAR_F + HS * side * 0.80 + HU * EAR_U) * HEAD_R) @ basis.to_4x4(), verts=bm.verts)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(HEAD_C + (HF * EAR_F + HS * side * 0.78 + HU * EAR_U) * HEAD_R) @ basis.to_4x4(), verts=bm.verts)
     parts.append(obj_from_bm(f"d_ear{k}", bm, [], smooth=True))
 BUN = (128, 100 + NECK_DROP)
 parts.append(ball("d_bun", *BUN, 0, 9))
@@ -290,13 +306,15 @@ def ribbon(name):
     axis = (head - bun).normalized()
     at = bun + axis * 9 * S * 0.5
     bm = bmesh.new()
-    Rr, rr, NU, NV = 9 * S * 0.86, 9 * S * 0.2, 32, 8
+    Rr, rr, NU, NV = 9 * S * 0.9, 9 * S * 0.2, 96, 16
     for i in range(NU):
         a = 2 * math.pi * i / NU
         for j in range(NV):
             b = 2 * math.pi * j / NV
-            # a flat band: wider along the axis than it stands out
-            bm.verts.new(((Rr + rr * 0.6 * math.cos(b)) * math.cos(a), (Rr + rr * 0.6 * math.cos(b)) * math.sin(a), rr * 1.3 * math.sin(b)))
+            # a scrunchie: a fat round tube of cloth, gathered into puffs and creases all the way round
+            puff = 1.55 + 0.35 * math.sin(11 * a) + 0.12 * math.sin(23 * a + 3 * b)
+            tr = rr * puff * (1 + 0.08 * math.cos(2 * b + 7 * a))
+            bm.verts.new(((Rr + tr * math.cos(b)) * math.cos(a), (Rr + tr * math.cos(b)) * math.sin(a), tr * 1.1 * math.sin(b)))
     bm.verts.ensure_lookup_table()
     for i in range(NU):
         for j in range(NV):
@@ -412,13 +430,10 @@ def hair_field(co):
     a_, u_, s_ = q.dot(HF) / HEAD_R, q.dot(HU) / HEAD_R, q.dot(HS) / HEAD_R
     d = Vector((a_, s_ * 1.15, u_)).normalized()               # a little narrower across than up and down
     ang = math.acos(max(-1.0, min(1.0, d.dot(FACE_DIR))))
-    face_edge = ang - math.radians(62)                          # outside the oval: hair
+    # outside the oval: hair; at the ears' height the face reaches back to meet them (no hair between face and ear)
+    face_edge = ang - math.radians(62 + 12 * math.exp(-((u_ - EAR_U) / 0.2) ** 2))
     bangs = u_ - 0.42                                           # above the bangs: hair
-    # bare skin from the cheek back round each ear, so the ears sit on skin and the face reaches them
-    ear = Vector((EAR_F, math.copysign(0.80 * 1.15, s_ if s_ else 1), EAR_U)).normalized()
-    ear_edge = math.acos(max(-1.0, min(1.0, d.dot(ear)))) - math.radians(24)
-    cheek = max(u_ - 0.05, -a_ - 0.15)                          # from the temple down to the jaw, in front of the back of the ear
-    skin = min(face_edge, ear_edge, cheek)
+    skin = face_edge                                            # the ears are bare skin themselves, set in the hair
     return min(max(skin * 1.6, bangs), u_ + 0.75)
 hair_a = me_d.attributes.new("hair", "FLOAT", "POINT"); eye_a = me_d.attributes.new("eye", "FLOAT", "POINT")
 for v in me_d.vertices:
@@ -488,8 +503,6 @@ def mix_to(base, col, fac_socket, lo, hi):
     return mx.outputs["Result"]
 col = ramp.outputs["Color"]
 col = mix_to(col, (8, 6, 6), attr("hair"), 0.46, 0.54)               # her hair: black
-col = mix_to(col, (214, 208, 202), attr("eye"), 0.2, 0.3)            # the whites of her eyes
-col = mix_to(col, (14, 10, 10), attr("eye"), 0.7, 0.8)               # irises
 Lk(col, em.inputs["Color"])
 tex = N.new("ShaderNodeTexImage"); tex.image = paint_img; N.active = tex; tex.select = True
 me_d.materials.clear(); me_d.materials.append(bake)
