@@ -45,6 +45,9 @@ namespace LobCorpItems
             var go = Loot.CloneValuable(Loot.Small, LootName, out var baseMat, out var box);
             var palette = Assets.LoadPalette(Mesh + "_albedo");
             material = Assets.MakeMaterial(baseMat, "Red Shoes", palette, 0.65f);
+            // The game's shader adds a rim light (fresnel) that lit the inside of the shoes up white from above.
+            if (material.HasProperty("_FresnelAmount")) material.SetFloat("_FresnelAmount", 0f);
+            LogShader(material);
             // Only the red outside is glossy: the dark lining, footbed and sole are matte (under a flashlight the flat
             // footbed shone like a mirror). REPO's shader multiplies the smoothness by this mask.
             if (material.HasProperty("_SmoothnessTexture"))
@@ -69,6 +72,25 @@ namespace LobCorpItems
             Loot.SetValue(go, ValuableVolume.Type.Small, Plugin.ShoesValueMin.Value, Plugin.ShoesValueMax.Value, DisplayName);
             go.AddComponent<RedShoes>();
             Loot.Register(go, Plugin.ShoesSpawn.Value);
+        }
+
+        /// <summary>What the base material's shader offers, for tuning the look.</summary>
+        static void LogShader(Material m)
+        {
+            var sh = m.shader;
+            var props = new List<string>();
+            for (int i = 0; i < sh.GetPropertyCount(); i++)
+            {
+                string n = sh.GetPropertyName(i);
+                switch (sh.GetPropertyType(i))
+                {
+                    case UnityEngine.Rendering.ShaderPropertyType.Float:
+                    case UnityEngine.Rendering.ShaderPropertyType.Range: props.Add($"{n}={m.GetFloat(n):0.##}"); break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Color: props.Add($"{n}={m.GetColor(n)}"); break;
+                    case UnityEngine.Rendering.ShaderPropertyType.Texture: props.Add($"{n}={(m.GetTexture(n) ? m.GetTexture(n).name : "none")}"); break;
+                }
+            }
+            Plugin.Log.LogInfo($"Red Shoes material: shader \"{sh.name}\": {string.Join(", ", props)}");
         }
 
         /// <summary>One shoe: the right one, or the left (mirrored; Unity flips the faces back round for a negative scale).</summary>
