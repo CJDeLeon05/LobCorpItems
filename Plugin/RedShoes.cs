@@ -29,6 +29,17 @@ namespace LobCorpItems
             "These shoes are the most beautiful pair I've seen.",
         };
 
+        // Said now and then while wearing them: Lob Corp's charmed employee walking about (AgentLyrics, Red Shoes,
+        // "walk"), and the girl in the shoes' story.
+        static readonly string[] Wearing =
+        {
+            "Where is everyone?",
+            "Guys, look at me. I've got such nice shoes on.",
+            "You all need to see how lovely my shoes are.",
+            "Mister, please cut off my feet...",
+        };
+        float mutterIn;
+
         internal static void BuildAndRegister()
         {
             var go = Loot.CloneValuable(Loot.Small, LootName, out var baseMat, out var box);
@@ -108,7 +119,15 @@ namespace LobCorpItems
             grab.OverrideIndestructible(0.2f);
             if (grab.grabbedLocal && PhysGrabber.instance) PhysGrabber.instance.ReleaseObject(view ? view.ViewID : -1);
             if (IsHost && (wearer.isDisabled || !wearer.gameObject.activeInHierarchy)) Send(nameof(TakeOffRPC));
+            // The wearer's own game: say something now and then.
+            if (wearer.isLocal && !wearer.isDisabled && (mutterIn -= Time.deltaTime) <= 0f)
+            {
+                mutterIn = NextMutter();
+                wearer.ChatMessageSend(Wearing[Random.Range(0, Wearing.Length)], "en-US");
+            }
         }
+
+        static float NextMutter() => Random.Range(Plugin.ShoesMutterMin.Value, Mathf.Max(Plugin.ShoesMutterMin.Value, Plugin.ShoesMutterMax.Value));
 
         /// <summary>This game: does its player see the shoes (on screen, near enough, nothing in the way)? Tell the host, once.</summary>
         void Look()
@@ -181,6 +200,7 @@ namespace LobCorpItems
                 // The wearer says what Lob Corp's charmed employees say when the shoes take them (their own words,
                 // from the game's AgentLyrics), out loud through the game's text-to-speech, so everyone hears it.
                 p.ChatMessageSend(Charmed[Random.Range(0, Charmed.Length)], "en-US");
+                mutterIn = NextMutter();
             }
             feet.Clear();
             Fit(p, SemiFunc.CosmeticType.FootRight, 1f);
