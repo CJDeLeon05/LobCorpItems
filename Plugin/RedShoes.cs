@@ -5,10 +5,12 @@ using UnityEngine;
 namespace LobCorpItems
 {
     /// <summary>
-    /// O-04-08, The Red Shoes: a pair of red flats, small loot. The first player to grab them is wearing them: they jump
-    /// onto that player's feet and won't come off. They are still loot: worn into the extraction point, they count.
-    /// The host owns them: it decides who wears them and carries the (invisible, untouchable) valuable along with the
-    /// wearer. Every player's game draws a shoe on each of the wearer's feet.
+    /// O-04-08, The Red Shoes: a pair of red flats, small loot. Every player who sets eyes on them is remembered; some
+    /// while after the first look, they jump onto the feet of one of those players, at random, and won't come off.
+    /// They are still loot: worn into the extraction point, they count.
+    /// Each player's game reports to the host when its player sees them. The host owns them: it keeps the list, picks
+    /// the wearer and carries the (invisible, untouchable) valuable along with the wearer. Every player's game draws a
+    /// shoe on each of the wearer's feet.
     /// </summary>
     internal class RedShoes : MonoBehaviour
     {
@@ -18,6 +20,14 @@ namespace LobCorpItems
         const float ShoeLength = 0.24f, ShoeWidth = 0.102f;    // the model, in metres
 
         static Material material;
+
+        // Lobotomy Corporation, AgentLyrics: Red Shoes, "start".
+        static readonly string[] Charmed =
+        {
+            "This is mine, I won't let anyone have it.",
+            "An axe, where's an axe?",
+            "These shoes are the most beautiful pair I've seen.",
+        };
 
         internal static void BuildAndRegister()
         {
@@ -55,6 +65,13 @@ namespace LobCorpItems
         Renderer[] pairRenderers;
         PlayerAvatar wearer;
 
+        // Who has seen them (host), and when they choose (host: seconds left, counting from the first look).
+        readonly HashSet<int> seenBy = new HashSet<int>();
+        float chooseIn = -1f;
+        // This game: has its own player been reported as having seen them, and when to look next.
+        bool reportedSeen;
+        float lookTimer;
+
         void Start()
         {
             grab = GetComponent<PhysGrabObject>();
@@ -68,8 +85,9 @@ namespace LobCorpItems
 
         void Send(string rpc, params object[] args)
         {
-            if (GameManager.Multiplayer() && view) view.RPC(rpc, RpcTarget.All, args);
+            if (GameManager.Multiplayer() && view) view.RPC(rpc, rpc == nameof(SeenRPC) ? RpcTarget.MasterClient : RpcTarget.All, args);
             else if (rpc == nameof(WearRPC)) WearRPC((int)args[0]);
+            else if (rpc == nameof(SeenRPC)) SeenRPC((int)args[0]);
             else TakeOffRPC();
         }
 
@@ -80,12 +98,9 @@ namespace LobCorpItems
             if (!wearer)
             {
                 if (grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, DisplayName);
-                // Host: whoever grabs them first is wearing them.
-                if (IsHost && SemiFunc.RunIsLevel() && grab.playerGrabbing.Count > 0)
-                {
-                    var p = grab.playerGrabbing[0] ? grab.playerGrabbing[0].playerAvatar : null;
-                    if (p && !p.isDisabled && p.photonView) Send(nameof(WearRPC), p.photonView.ViewID);
-                }
+                if (!SemiFunc.RunIsLevel()) return;
+                Look();
+                if (IsHost) Choose();
                 return;
             }
             // Worn: nobody can grab them, nothing can break them.
@@ -93,6 +108,50 @@ namespace LobCorpItems
             grab.OverrideIndestructible(0.2f);
             if (grab.grabbedLocal && PhysGrabber.instance) PhysGrabber.instance.ReleaseObject(view ? view.ViewID : -1);
             if (IsHost && (wearer.isDisabled || !wearer.gameObject.activeInHierarchy)) Send(nameof(TakeOffRPC));
+        }
+
+        /// <summary>This game: does its player see the shoes (on screen, near enough, nothing in the way)? Tell the host, once.</summary>
+        void Look()
+        {
+            if (reportedSeen || (lookTimer -= Time.deltaTime) > 0f) return;
+            lookTimer = 0.25f;
+            var me = PlayerAvatar.instance;
+            var cam = CameraUtils.Instance ? CameraUtils.Instance.MainCamera : Camera.main;
+            if (!me || me.isDisabled || !me.photonView || !cam) return;
+            Vector3 target = grab.centerPoint, from = cam.transform.position, d = target - from;
+            if (d.magnitude > Plugin.ShoesSightRange.Value || !SemiFunc.OnScreen(target, 0f, 0f)) return;
+            foreach (var hit in Physics.RaycastAll(from, d, d.magnitude, SemiFunc.LayerMaskGetVisionObstruct(), QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform)) continue;                       // the shoes themselves
+                if (hit.transform.IsChildOf(me.transform)) continue;                    // your own body
+                if (grab.playerGrabbing.Count > 0 && hit.rigidbody && hit.rigidbody == grab.rb) continue;
+                return;                                                                // something in the way
+            }
+            reportedSeen = true;
+            Send(nameof(SeenRPC), me.photonView.ViewID);
+        }
+
+        /// <summary>Host: some while after the first look, they choose one of the players who saw them.</summary>
+        void Choose()
+        {
+            if (chooseIn < 0f) return;
+            if ((chooseIn -= Time.deltaTime) > 0f) return;
+            var pick = new List<PlayerAvatar>();
+            foreach (var id in seenBy)
+            {
+                var p = SemiFunc.PlayerAvatarGetFromPhotonID(id);
+                if (p && !p.isDisabled && p.gameObject.activeInHierarchy && p.photonView) pick.Add(p);
+            }
+            if (pick.Count == 0) { chooseIn = 2f; return; }                        // all of them dead: wait for someone
+            Send(nameof(WearRPC), pick[Random.Range(0, pick.Count)].photonView.ViewID);
+        }
+
+        [PunRPC]
+        public void SeenRPC(int playerViewID, PhotonMessageInfo info = default)
+        {
+            if (!IsHost || wearer) return;
+            if (seenBy.Add(playerViewID) && chooseIn < 0f)
+                chooseIn = Random.Range(Plugin.ShoesDelayMin.Value, Mathf.Max(Plugin.ShoesDelayMin.Value, Plugin.ShoesDelayMax.Value));
         }
 
         void FixedUpdate()
@@ -119,6 +178,9 @@ namespace LobCorpItems
             {
                 if (PhysGrabber.instance && grab && grab.grabbedLocal) PhysGrabber.instance.ReleaseObject(view ? view.ViewID : -1);
                 Tell.Local("They won't come off.");
+                // The wearer says what Lob Corp's charmed employees say when the shoes take them (their own words,
+                // from the game's AgentLyrics), out loud through the game's text-to-speech, so everyone hears it.
+                p.ChatMessageSend(Charmed[Random.Range(0, Charmed.Length)], "en-US");
             }
             feet.Clear();
             Fit(p, SemiFunc.CosmeticType.FootRight, 1f);
@@ -132,6 +194,7 @@ namespace LobCorpItems
             if (!wearer) return;
             wearer = null;
             ClearFeet();
+            seenBy.Clear(); chooseIn = -1f; reportedSeen = false;
             foreach (var c in colliders) if (c) c.enabled = true;
             foreach (var r in pairRenderers) if (r) r.enabled = true;
             if (IsHost && grab) grab.OverrideKinematic(0f);

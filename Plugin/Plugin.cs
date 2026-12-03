@@ -25,7 +25,7 @@ namespace LobCorpItems
         // ---- O-04-08 The Red Shoes ----------------------------------------------------------------
         internal static ConfigEntry<bool> ShoesSpawn;
         internal static ConfigEntry<int> ShoesValueMin, ShoesValueMax;
-        internal static ConfigEntry<float> ShoesFit;
+        internal static ConfigEntry<float> ShoesFit, ShoesDelayMin, ShoesDelayMax, ShoesSightRange;
 
         private void Awake()
         {
@@ -45,6 +45,9 @@ namespace LobCorpItems
             ShoesSpawn = Config.Bind(r, "SpawnsInLevels", true, "Levels can place them like any other valuable. Takes effect after a restart.");
             ShoesValueMin = Config.Bind(r, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
             ShoesValueMax = Config.Bind(r, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
+            ShoesDelayMin = Config.Bind(r, "ChooseAfterMin", 60f, "Seconds after someone first sees them before they choose a wearer: at least this...");
+            ShoesDelayMax = Config.Bind(r, "ChooseAfterMax", 150f, "...and at most this.");
+            ShoesSightRange = Config.Bind(r, "SightRange", 15f, "How far away a player can be and still count as having seen them (metres).");
             ShoesFit = Config.Bind(r, "FitOnFoot", 1.15f, "How big the worn shoes are against the player's foot (1 = the foot's own size).");
 
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
