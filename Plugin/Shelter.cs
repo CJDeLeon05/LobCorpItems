@@ -43,11 +43,16 @@ namespace LobCorpItems
             model.transform.SetParent(go.transform, false);
             model.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(DoorMesh);
             model.AddComponent<MeshRenderer>().sharedMaterial = doorMat;
+            Logo(model.transform);
 
             Loot.FitBox(box, new Bounds(new Vector3(0f, DoorH / 2f, DoorD / 2f), new Vector3(DoorW, DoorH, DoorD)));
             go.AddComponent<Shelter>();
             prefab = Loot.Register(go, false);
         }
+
+        /// <summary>Company P's mark, on the plate up on the door.</summary>
+        static void Logo(Transform door) => Decal.Flat(door, Mark, new Vector3(0f, 1.62f, 0.122f), Vector3.forward, 0.27f, 0f);
+        const string Mark = "shelter_logo";
 
         // ------------------------------------------------------------------ turning up (host)
 
@@ -127,6 +132,20 @@ namespace LobCorpItems
             grab = GetComponent<PhysGrabObject>();
             view = GetComponent<PhotonView>();
             anchor = transform.position; anchorRot = transform.rotation;
+            StartCoroutine(Props.Find());        // its furniture, ready for when someone goes in
+        }
+
+        // inside it is dark: the level's own ambient light is kept out while you're in
+        static bool darkened; static Color ambientWas; static float ambientIntensityWas;
+        void LateUpdate()
+        {
+            bool inNow = LocalInside;
+            if (inNow && !darkened)
+            {
+                darkened = true; ambientWas = RenderSettings.ambientLight; ambientIntensityWas = RenderSettings.ambientIntensity;
+            }
+            if (inNow) { RenderSettings.ambientLight = new Color(0.03f, 0.035f, 0.045f); RenderSettings.ambientIntensity = 0.3f; }
+            else if (darkened) { darkened = false; RenderSettings.ambientLight = ambientWas; RenderSettings.ambientIntensity = ambientIntensityWas; }
         }
 
         static string Prompt(string verb) => verb + " <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
@@ -342,7 +361,11 @@ namespace LobCorpItems
             }
         }
 
-        void OnDestroy() { if (current == this) current = null; }
+        void OnDestroy()
+        {
+            if (current == this) current = null;
+            if (darkened) { darkened = false; RenderSettings.ambientLight = ambientWas; RenderSettings.ambientIntensity = ambientIntensityWas; }
+        }
 
         // ------------------------------------------------------------------ the room (each game builds its own)
 
@@ -378,18 +401,92 @@ namespace LobCorpItems
                 var ec = exit.AddComponent<BoxCollider>();
                 ec.center = new Vector3(0f, DoorH / 2f, DoorD / 2f); ec.size = new Vector3(DoorW, DoorH, DoorD);
                 ExitCollider = ec;
-                // dim, cold light, and the pale windows
-                foreach (var p in new[] { new Vector3(-2f, 3.7f, -2f), new Vector3(2f, 3.7f, -2f), new Vector3(-2f, 3.7f, 2.5f), new Vector3(2f, 3.7f, 2.5f) })
-                    Lamp(p, new Color(0.9f, 0.93f, 1f), 1.1f, 8f);
-                Lamp(new Vector3(0f, 2.4f, 4.2f), new Color(0.95f, 0.97f, 1f), 1.8f, 7f);
+                Logo(exit.transform);
+                // dark: what light there is comes in through the two tall windows by the exit, and falls in panes on
+                // the bare far wall
+                foreach (float x in new[] { -2.5f, 2.5f })
+                {
+                    Window(new Vector3(x, 2.3f, -4.975f), new Vector2(1.5f, 2.4f));
+                    var l = Lamp(new Vector3(x, 2.5f, -4.8f), new Color(0.82f, 0.88f, 1f), 3.2f, 16f);
+                    l.type = LightType.Spot; l.spotAngle = 50f; l.innerSpotAngle = 20f;
+                    l.cookie = PaneCookie();
+                    l.transform.localRotation = Quaternion.LookRotation(new Vector3(-x * 0.06f, -0.12f, 1f));
+                }
+                Lamp(new Vector3(0f, 2.0f, -2.5f), new Color(0.7f, 0.75f, 0.85f), 0.25f, 9f).shadows = LightShadows.None;   // the faintest fill
+                Blood(room.transform);
+                Props.Furnish(room.transform);
                 Assets.Loop(Assets.LoadSound(Hum), room.transform, 0.35f, 30f);
             }
 
-            static void Lamp(Vector3 at, Color c, float intensity, float range)
+            /// <summary>A pane of pale daylight: it glows.</summary>
+            static void Window(Vector3 at, Vector2 size)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                Object.Destroy(g.GetComponent<Collider>());
+                g.name = "Window";
+                g.transform.SetParent(room.transform, false);
+                g.transform.localPosition = at; g.transform.localScale = new Vector3(size.x, size.y, 1f);
+                g.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);   // a quad shows its face to -z: turn it to face into the room (+z)
+                var m = new Material(Shader.Find("Standard")) { name = "Shelter Window" };
+                m.color = new Color(0.85f, 0.9f, 0.95f);
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", new Color(0.85f, 0.9f, 1f) * 1.6f);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+                g.GetComponent<Renderer>().sharedMaterial = m;
+                g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            }
+
+            static Texture2D cookie;
+            /// <summary>A window's shape for its light: four panes in a frame.</summary>
+            static Texture2D PaneCookie()
+            {
+                if (cookie) return cookie;
+                const int S = 128;
+                cookie = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Shelter Window Light" };
+                var px = new Color32[S * S];
+                for (int y = 0; y < S; y++)
+                    for (int x = 0; x < S; x++)
+                    {
+                        float u = x / (S - 1f), v = y / (S - 1f);
+                        bool frame = u < 0.2f || u > 0.8f || v < 0.12f || v > 0.88f;           // the window, taller than wide
+                        bool bar = Mathf.Abs(u - 0.5f) < 0.022f || Mathf.Abs(v - 0.5f) < 0.022f;
+                        byte a = (byte)(frame || bar ? 0 : 255);
+                        px[y * S + x] = new Color32(255, 255, 255, a);
+                    }
+                cookie.SetPixels32(px); cookie.Apply();
+                return cookie;
+            }
+
+            /// <summary>Old blood, Lobotomy Corporation's own splatters, on the floor, the walls, the pillars and a crate.</summary>
+            static void Blood(Transform room)
+            {
+                // first, Company P's mark on each supply chest
+                foreach (var c in new[] { new Vector3(0.4f, 0.38f, 3.694f), new Vector3(0.4f, 1.18f, 3.694f), new Vector3(-1.05f, 0.38f, 3.694f),
+                                          new Vector3(2.05f, 0.38f, 3.694f), new Vector3(-3.0f, 0.38f, 1.994f) })
+                    Decal.Flat(room, Mark, c, Vector3.back, 0.23f, 0f);
+                // floor pools: (x, z, size, which)
+                foreach (var b in new[] { new Vector4(0.4f, 2.0f, 1.3f, 0), new Vector4(-0.8f, 3.1f, 0.8f, 1), new Vector4(1.6f, -0.5f, 0.7f, 2),
+                                          new Vector4(-2.0f, -2.2f, 0.6f, 3), new Vector4(0.9f, 3.6f, 1.0f, 4), new Vector4(-0.3f, -1.4f, 0.5f, 2) })
+                    Decal.Flat(room, "shelter_pool" + (int)b.w, new Vector3(b.x, 0.004f, b.y), Vector3.up, b.z, Random.Range(0f, 360f));
+                // walls
+                Decal.Flat(room, "shelter_blood0", new Vector3(-3.996f, 1.4f, -1.6f), Vector3.right, 0.9f, 10f);
+                Decal.Flat(room, "shelter_blood2", new Vector3(-3.0f, 1.0f, 4.996f), Vector3.back, 0.7f, -20f);
+                Decal.Flat(room, "shelter_blood4", new Vector3(1.4f, 1.2f, -4.996f), Vector3.forward, 0.6f, 5f);
+                Decal.Flat(room, "shelter_blood1", new Vector3(3.996f, 0.6f, 0.4f), Vector3.left, 0.8f, 0f);
+                // a crate
+                Decal.Flat(room, "shelter_blood3", new Vector3(0.15f, 1.15f, 3.696f), Vector3.back, 0.45f, 30f);
+                // the pillars, bent round them
+                Decal.OnPillar(room, "shelter_blood0", new Vector3(-2.6f, 0f, 0.8f), 0.55f, -150f, 1.7f, 0.55f);
+                Decal.OnPillar(room, "shelter_blood3", new Vector3(2.6f, 0f, 0.8f), 0.55f, 160f, 2.4f, 0.7f);
+                Decal.OnPillar(room, "shelter_blood1", new Vector3(2.6f, 0f, 0.8f), 0.55f, -120f, 0.45f, 0.5f);
+            }
+
+            static UnityEngine.Light Lamp(Vector3 at, Color c, float intensity, float range)
             {
                 var l = new GameObject("Light").AddComponent<UnityEngine.Light>();
                 l.transform.SetParent(room.transform, false); l.transform.localPosition = at;
                 l.type = LightType.Point; l.color = c; l.intensity = intensity; l.range = range; l.shadows = LightShadows.Soft;
+                return l;
             }
 
             internal static void Arrive() { }

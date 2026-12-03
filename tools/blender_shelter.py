@@ -146,8 +146,7 @@ for k in range(4):
 for z in (0.3, 1.05, 1.8):
     cyl(door, f"hinge{z}", (-OW / 2 + 0.005, leaf_y + LD / 2 + 0.02, z), 0.035, 0.22, "steel_dark", "Z", 12)
 # Company P's mark, a plate up on the leaf
-cyl(door, "logo_disc", (0, leaf_y + LD / 2 + 0.026, 1.62), 0.12, 0.008, "logo_w", "Y", 32)
-text(door, "logo_p", "P", (0.0, leaf_y + LD / 2 + 0.032, 1.62), 0.18, "logo_b", "+y", 0.003)
+cyl(door, "logo_plate", (0, leaf_y + LD / 2 + 0.004, 1.62), 0.14, 0.008, "steel_dark", "Y", 32)   # the game lays the logo on it
 # rust and old blood
 splat(door, "rust_a", (0.3, leaf_y + LD / 2 + 0.003, 0.25), 0.12, (0, 1, 0), "rust")
 splat(door, "rust_b", (-0.25, leaf_y + LD / 2 + 0.003, 1.4), 0.07, (0, 1, 0), "rust")
@@ -168,36 +167,69 @@ slab("wall_l", (-W / 2 - T / 2, 0, H / 2), (T, D, H), "concrete")
 slab("wall_r", (W / 2 + T / 2, 0, H / 2), (T, D, H), "concrete")
 slab("wall_back", (0, -D / 2 - T / 2, H / 2), (W + 2 * T, T, H), "concrete")          # the exit door goes here
 slab("wall_far", (0, D / 2 + T / 2, H / 2), (W + 2 * T, T, H), "concrete")
-# tall windows of pale light on the far wall, behind the crates
-for x in (-2.2, 0.0, 2.2):
-    box(room, f"win{x}", (x, D / 2 - 0.01, 2.4), (1.8, 0.02, 2.6), "window")
-    box(room, f"mull_v{x}", (x, D / 2 - 0.03, 2.4), (0.08, 0.03, 2.6), "mullion")
-    box(room, f"mull_h{x}", (x, D / 2 - 0.03, 2.4), (1.8, 0.03, 0.08), "mullion")
+# the windows are on the back wall, either side of the exit, where the portrait's camera stands: their light falls on
+# the bare far wall (the game draws the panes' light there)
+for x in (-2.5, 2.5):
+    box(room, f"win{x}", (x, -D / 2 + 0.01, 2.3), (1.5, 0.02, 2.4), "window")
+    box(room, f"mull_v{x}", (x, -D / 2 + 0.03, 2.3), (0.08, 0.03, 2.4), "mullion")
+    box(room, f"mull_h{x}", (x, -D / 2 + 0.03, 2.3), (1.5, 0.03, 0.08), "mullion")
+    box(room, f"sill{x}", (x, -D / 2 + 0.06, 1.08), (1.6, 0.12, 0.05), "concrete_dark")
 # a skirting band round the walls
 for name, c, s in (("sk_l", (-W / 2 + 0.01, 0, 0.15), (0.02, D, 0.3)), ("sk_r", (W / 2 - 0.01, 0, 0.15), (0.02, D, 0.3)),
                    ("sk_f", (0, D / 2 - 0.01, 0.15), (W, 0.02, 0.3)), ("sk_b", (0, -D / 2 + 0.01, 0.15), (W, 0.02, 0.3))):
     box(room, name, c, s, "concrete_dark")
-# the two pillars, marked
+# the two pillars, their names painted round them on a pale band (as in the portrait)
+M["band"] = mat("band", (150, 148, 142))
+def wrap_on_pillar(o, cx, cy, R):
+    """bend a flat piece (laid in the plane y = cy - R, facing -y) round the pillar's curve"""
+    for v in o.data.vertices:
+        dx = v.co.x - cx; out = (cy - R) - v.co.y          # how far it stands proud of the plane
+        a = dx / R; r = R + 0.003 + max(out, 0.0)
+        v.co.x = cx + r * math.sin(a); v.co.y = cy - r * math.cos(a)
 for x, label in ((-2.6, "A01"), (2.6, "A02")):
-    cyl(room, f"pillar{label}", (x, 0.8, H / 2), 0.55, H, "pillar", "Z", 32)
+    PR = 0.55
+    cyl(room, f"pillar{label}", (x, 0.8, H / 2), PR, H, "pillar", "Z", 48)
     cols.append(((x, 0.8, H / 2), (0.9, 0.9, H)))
-    box(room, f"band{label}", (x, 0.8 - 0.55 + 0.01, 1.0), (0.85, 0.02, 0.5), "concrete_dark")
-    text(room, f"label{label}", label, (x, 0.8 - 0.56, 1.0), 0.36, "stencil", "-y")
-    splat(room, f"pblood{label}", (x + 0.2, 0.8 - 0.56, 2.4 if x > 0 else 1.6), 0.25, (0, -1, 0), "blood_old")
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=False, segments=48, radius1=PR + 0.002, radius2=PR + 0.002, depth=0.5)
+    bmesh.ops.translate(bm, vec=(x, 0.8, 1.0), verts=bm.verts)
+    room.append(obj_from_bm(f"band{label}", bm, [M["band"]]))
+    t = text(room, f"label{label}", label, (x, 0.8 - PR, 1.0), 0.36, "stencil", "-y", 0.002)
+    wrap_on_pillar(t, x, 0.8, PR)
+# a bunker's ceiling: pipes along it, a ventilation duct down the middle
+for x in (-3.5, -3.25, 3.4):
+    cyl(room, f"pipe{x}", (x, 0, H - 0.25), 0.07 if x != -3.25 else 0.045, D, "steel_dark", "Y", 16)
+    for y in (-3.5, 0.0, 3.5):
+        box(room, f"pipe_clamp{x}{y}", (x, y, H - 0.12), (0.18, 0.05, 0.2), "frame")
+box(room, "duct", (0, 0, H - 0.22), (0.7, D, 0.4), "frame", 0.01)
+for y in (-3.0, 1.5):
+    box(room, f"vent{y}", (0, y, H - 0.425), (0.5, 0.5, 0.02), "steel_dark")
+    for k in range(5): box(room, f"vent_slat{y}{k}", (0, y - 0.2 + k * 0.1, H - 0.44), (0.46, 0.02, 0.02), "frame")
+# a hazard stripe on the floor before the way out
+for k in range(10):
+    x = -1.0 + (k + 0.5) * 0.2
+    b = box(room, f"floor_hz{k}", (x, -D / 2 + 0.9, 0.002), (0.2, 0.25, 0.004), "hazard_y" if k % 2 == 0 else "hazard_k")
 # supply crates with the P mark, stacked by the far wall
+M["chest_trim"] = mat("chest_trim", (86, 88, 92), 0.45, 0.6); M["chest_seam"] = mat("chest_seam", (18, 18, 20), 0.8)
+M["chest_accent"] = mat("chest_accent", (40, 86, 170), 0.4)
 def crate(name, c, w=1.2, h=0.8, d=0.8):
-    slab(name, c, (w, d, h), "crate", True, 0.02)
+    """Company P's supply chest: a chamfered metal case, its lid seam, armoured corners, vents, a latch, a blue strip"""
+    slab(name, c, (w, d, h), "crate", True, 0.035)
+    x0, y0, z0 = c; fy = y0 - d / 2
+    box(room, f"{name}_seam", (x0, y0, z0 + h * 0.28), (w + 0.006, d + 0.006, 0.018), "chest_seam")
+    box(room, f"{name}_lid", (x0, y0, z0 + h / 2 - 0.015), (w - 0.12, d - 0.12, 0.03), "chest_trim", 0.008)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            box(room, f"{name}_corner{sx}{sz}", (x0 + sx * (w / 2 - 0.035), fy + 0.03, z0 + sz * (h / 2 - 0.06)), (0.09, 0.08, 0.13), "chest_trim", 0.012)
+            box(room, f"{name}_cornerb{sx}{sz}", (x0 + sx * (w / 2 - 0.035), y0 + d / 2 - 0.03, z0 + sz * (h / 2 - 0.06)), (0.09, 0.08, 0.13), "chest_trim", 0.012)
     for k in range(3):
-        box(room, f"{name}_slot{k}", (c[0] - w / 2 + 0.15 + k * 0.13, c[1] - d / 2 - 0.005, c[2]), (0.08, 0.01, h * 0.6), "crate_slot")
-    cyl(room, f"{name}_disc", (c[0] + w / 2 - 0.2, c[1] - d / 2 - 0.006, c[2] + h * 0.18), 0.13, 0.008, "logo_w", "Y", 24)
-    text(room, f"{name}_p", "P", (c[0] + w / 2 - 0.2, c[1] - d / 2 - 0.012, c[2] + h * 0.18), 0.2, "logo_b", "-y", 0.003)
+        box(room, f"{name}_slot{k}", (x0 - w / 2 + 0.2 + k * 0.11, fy - 0.004, z0 - 0.02), (0.06, 0.012, h * 0.45), "crate_slot", 0.004)
+    box(room, f"{name}_latch", (x0, fy - 0.012, z0 + h * 0.28), (0.12, 0.03, 0.07), "chest_trim", 0.006)
+    box(room, f"{name}_strip", (x0, fy - 0.003, z0 - h / 2 + 0.07), (w - 0.2, 0.008, 0.025), "chest_accent")
+    # Company P's mark goes on at (x0 + w/2 - 0.2, front, z0 - 0.02): the game lays the portrait's own logo there
 crate("crate_a", (0.0, D / 2 - 0.9, 0.4)); crate("crate_b", (0.0, D / 2 - 0.9, 1.2))
 crate("crate_c", (-1.35, D / 2 - 0.9, 0.4), 1.0); crate("crate_d", (1.6, D / 2 - 0.9, 0.4), 1.3)
 crate("crate_e", (-3.3, D / 2 - 2.6, 0.4), 1.0)
-# old blood on the floor
-for k, (x, y, r) in enumerate(((0.4, 2.0, 0.5), (-0.8, 3.1, 0.35), (1.6, -0.5, 0.3), (-2.0, -2.2, 0.25), (0.9, 3.6, 0.45))):
-    splat(room, f"fblood{k}", (x, y, 0.004 + k * 0.0005), r, (0, 0, 1), "blood" if k % 2 else "blood_old")
-
 # ---------------------------------------------------------------- roots
 def root(name, kids):
     r = link(bpy.data.objects.new(name, None))

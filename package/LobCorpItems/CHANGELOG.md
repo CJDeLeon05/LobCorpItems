@@ -1,5 +1,6 @@
 - **0.8.0**
     - Test build: Shelter from the 27th of March.
+    - The shelter: dark, lit only through its windows; A01/A02 painted on the pillars; Company P's chests with its own logo; Lobotomy Corporation's blood; shelves, lockers, barrels and a bed borrowed from REPO's levels, all in industrial grey.
 - **0.7.0**
     - Test build: Backward Clock.
     - Flesh Idol (and the clock) stay upright while held, front toward you, and are lighter in the hands; praying no longer drags the idol into the floor.
