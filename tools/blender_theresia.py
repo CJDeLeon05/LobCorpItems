@@ -331,7 +331,8 @@ dancer = bpy.context.view_layer.objects.active; dancer.name = "theresia_dancer"
 # Her paint, redrawn: as in the game she is a pale statue, smeared with old blood, and her hair is black. The colours
 # are the sprite's own (its main colours, quantised).
 PAINT = [
-    mat("statue_light", (176, 168, 167), 0.7), mat("statue", (160, 152, 152), 0.7), mat("statue_shade", (142, 132, 133), 0.7),
+    # a dusky grey-mauve, as the sprite reads (its flat colours, a shade down: lit, they come out lighter)
+    mat("statue_light", (140, 132, 134), 0.75), mat("statue", (118, 110, 113), 0.75), mat("statue_shade", (94, 86, 90), 0.75),
     mat("stain_pale", (124, 100, 104), 0.6), mat("stain", (96, 62, 68), 0.5), mat("stain_deep", (62, 36, 40), 0.45),
     mat("hair", (22, 17, 17), 0.6), mat("eye", (214, 208, 202), 0.3), mat("iris", (28, 20, 20), 0.3),
 ]
@@ -365,7 +366,7 @@ for poly in dancer.data.polygons:
     blood = noise.noise(Vector((q.x * 55, q.y * 55, q.z * 22))) * 0.7 + noise.noise(q * 140) * 0.35
     if blood > 0.38: poly.material_index = 5 if blood > 0.72 else 4 if blood > 0.52 else 3; continue
     tone = noise.noise(q * 30 + Vector((5, 5, 5))) + noise.noise(q * 90) * 0.4
-    poly.material_index = 0 if tone > 0.3 else 2 if tone < -0.35 else 1
+    poly.material_index = 0 if tone > 0.45 else 2 if tone < -0.1 else 1      # mottled all over, as in the sprite
 
 # two models: the box, and what turns on it (the dancer on her pin), both about the same origin (export with "keep")
 root = link(bpy.data.objects.new("Theresia", None))
