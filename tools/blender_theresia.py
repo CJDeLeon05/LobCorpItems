@@ -269,13 +269,18 @@ bmesh.ops.scale(bm, vec=(1.6, 0.8, 1.5), verts=bm.verts)
 bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(-HEAD_TILT + math.radians(-20), 3, "Y"), verts=bm.verts)
 bmesh.ops.translate(bm, vec=nose_at, verts=bm.verts)
 parts.append(obj_from_bm("d_nose", bm, [], smooth=True))
+EAR_F, EAR_U = 0.04, -0.12                                    # where the ears sit, in head radii
 # ears: stylised flat ovals on the sides of the head, a little behind the middle, leaning back with the head
 for k, side in enumerate((1, -1)):
     bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=20, v_segments=14, radius=HEAD_R)
-    bmesh.ops.scale(bm, vec=(0.11, 0.05, 0.22), verts=bm.verts)          # (forward, out, up) in the head's frame
+    bmesh.ops.scale(bm, vec=(0.11, 0.10, 0.22), verts=bm.verts)          # (forward, out, up) in the head's frame
+    for v in bm.verts:                                   # a rounded rim with a shallow bowl in it, so it stands out
+        if v.co.y > 0:
+            r2 = (v.co.x / (0.11 * HEAD_R)) ** 2 + (v.co.z / (0.22 * HEAD_R)) ** 2
+            v.co.y *= 0.55 + 0.45 * min(1.0, r2 * 1.6)
     bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(math.radians(-15), 3, "Y"), verts=bm.verts)
     basis = Matrix((HF, HS, HU)).transposed()
-    bmesh.ops.transform(bm, matrix=Matrix.Translation(HEAD_C + (HF * -0.02 + HS * side * 0.80 + HU * -0.12) * HEAD_R) @ basis.to_4x4(), verts=bm.verts)
+    bmesh.ops.transform(bm, matrix=Matrix.Translation(HEAD_C + (HF * EAR_F + HS * side * 0.80 + HU * EAR_U) * HEAD_R) @ basis.to_4x4(), verts=bm.verts)
     parts.append(obj_from_bm(f"d_ear{k}", bm, [], smooth=True))
 BUN = (128, 100 + NECK_DROP)
 parts.append(ball("d_bun", *BUN, 0, 9))
@@ -355,6 +360,28 @@ def tutu(name, R, h_top, h_bot, lift, points=26):
 parts.append(tutu("d_tutu", 104, 9, 7, 0))
 parts.append(tutu("d_tutu_top", 86, 5, 3, 5, points=20))
 
+# The body as one: torso, neck, shoulders, arms, hips and legs fused into a single surface, then the creases where
+# they met rounded off (shoulders into arms, armpits, hips into legs), as on a person, and thinned back to a
+# sensible size. The head, its features and the tutu stay separate pieces.
+BODY = {"d_torso", "d_neck", "d_shoulder_a", "d_shoulder_b", "d_arm_up", "d_arm_out", "d_pelvis", "d_bum_a", "d_bum_b",
+        "d_leg_stand", "d_leg_up"}
+body_parts = [o for o in parts if o.name in BODY]
+rest = [o for o in parts if o.name not in BODY]
+bpy.ops.object.select_all(action="DESELECT")
+for o in body_parts: o.select_set(True)
+bpy.context.view_layer.objects.active = body_parts[0]
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+bpy.ops.object.join()
+body = bpy.context.view_layer.objects.active; body.name = "d_body"
+rm = body.modifiers.new("fuse", "REMESH"); rm.mode = "VOXEL"; rm.voxel_size = 0.0005; rm.use_smooth_shade = True
+ls = body.modifiers.new("round", "LAPLACIANSMOOTH"); ls.lambda_factor = 1.2; ls.iterations = 8; ls.use_volume_preserve = True
+dc = body.modifiers.new("thin", "DECIMATE"); dc.ratio = 0.22
+dg = bpy.context.evaluated_depsgraph_get()
+fused = bpy.data.meshes.new_from_object(body.evaluated_get(dg))
+body.modifiers.clear(); old = body.data; body.data = fused; bpy.data.meshes.remove(old)
+for p_ in body.data.polygons: p_.use_smooth = True
+print("body faces", len(body.data.polygons))
+parts = rest + [body]
 for mk_ in ("headmark", "eyemark", "irismark"): M[mk_] = mat(mk_, (220, 210, 210))   # markers, painted below
 for o in parts:
     mk = "headmark" if o.name in HEAD else "eyemark" if o.name.startswith("d_eye") else "irismark" if o.name.startswith("d_iris") else None
@@ -387,7 +414,12 @@ def hair_field(co):
     ang = math.acos(max(-1.0, min(1.0, d.dot(FACE_DIR))))
     face_edge = ang - math.radians(62)                          # outside the oval: hair
     bangs = u_ - 0.42                                           # above the bangs: hair
-    return min(max(face_edge * 1.6, bangs), u_ + 0.75)
+    # bare skin from the cheek back round each ear, so the ears sit on skin and the face reaches them
+    ear = Vector((EAR_F, math.copysign(0.80 * 1.15, s_ if s_ else 1), EAR_U)).normalized()
+    ear_edge = math.acos(max(-1.0, min(1.0, d.dot(ear)))) - math.radians(24)
+    cheek = max(u_ - 0.05, -a_ - 0.15)                          # from the temple down to the jaw, in front of the back of the ear
+    skin = min(face_edge, ear_edge, cheek)
+    return min(max(skin * 1.6, bangs), u_ + 0.75)
 hair_a = me_d.attributes.new("hair", "FLOAT", "POINT"); eye_a = me_d.attributes.new("eye", "FLOAT", "POINT")
 for v in me_d.vertices:
     mk = part_of_vert.get(v.index, "")
