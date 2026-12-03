@@ -43,8 +43,11 @@ namespace LobCorpItems
             var g = new GameObject(name) { layer = layer };
             g.transform.SetParent(parent, false);
             g.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(mesh);
-            var tex = Assets.LoadPalette(mesh + "_albedo");
-            tex.filterMode = FilterMode.Bilinear;            // a drawing, not flat colours: don't show its pixels
+            var flat = Assets.LoadPalette(mesh + "_albedo");
+            // painted, not flat colours: smooth it, with mipmaps so it doesn't shimmer or go blocky at a distance
+            var tex = new Texture2D(flat.width, flat.height, TextureFormat.RGBA32, true) { name = flat.name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Trilinear, anisoLevel = 4 };
+            tex.SetPixels32(flat.GetPixels32());
+            tex.Apply(true);
             var m = Assets.MakeMaterial(baseMat, name, tex, 0.1f);
             if (m.HasProperty("_FresnelAmount")) m.SetFloat("_FresnelAmount", 0f);
             g.AddComponent<MeshRenderer>().sharedMaterial = m;
