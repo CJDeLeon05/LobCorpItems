@@ -80,7 +80,7 @@ namespace LobCorpItems
             TheresiaDrainSpin = Config.Bind(t, "HarmSpinMultiplier", 3f, "Once the tune harms, she turns this many times faster.");
             TheresiaVolume = Config.Bind(t, "Volume", 0.7f, new ConfigDescription("Volume of the tune.", new AcceptableValueRange<float>(0f, 1f)));
 
-            const string b = "You're Bald";
+            const string b = "Youre Bald";
             BaldSpawns = Config.Bind(b, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
             BaldValueMin = Config.Bind(b, "ValueMin", 800, "Lowest value. Takes effect after a restart.");
             BaldValueMax = Config.Bind(b, "ValueMax", 1600, "Highest value. Takes effect after a restart.");
@@ -89,7 +89,7 @@ namespace LobCorpItems
             BaldHover = Config.Bind(b, "Hover", 1.1f, "How high it floats above the floor (metres).");
             BaldVolume = Config.Bind(b, "Volume", 0.8f, new ConfigDescription("Volume of its sound.", new AcceptableValueRange<float>(0f, 1f)));
 
-            const string d = "Don't Touch Me";
+            const string d = "Dont Touch Me";
             DtmChance = Config.Bind(d, "ChancePerLevel", 0.25f, new ConfigDescription("Chance it turns up in a level (it isn't loot: it takes no valuable's place and is worth nothing).", new AcceptableValueRange<float>(0f, 1f)));
             DtmBlastSpots = Config.Bind(d, "BlastSpots", 14, "How many places round the level the everywhere-blast also goes off, besides every player and monster.");
             DtmBlastDamage = Config.Bind(d, "BlastDamage", 75, "Damage its explosions do to players (a grenade does 75).");
