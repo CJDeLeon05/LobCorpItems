@@ -68,12 +68,48 @@ namespace LobCorpItems
         internal static AudioClip LoadSound(string name)
         {
             if (sounds.TryGetValue(name, out var c) && c) return c;
-            var b = Bytes(name + ".pcm");
-            var samples = new float[b.Length / 2];
-            for (int i = 0; i < samples.Length; i++) samples[i] = System.BitConverter.ToInt16(b, i * 2) / 32768f;
+            float[] samples;
+            if (Has(name + ".adpcm")) samples = Adpcm(Bytes(name + ".adpcm"));
+            else
+            {
+                var b = Bytes(name + ".pcm");
+                samples = new float[b.Length / 2];
+                for (int i = 0; i < samples.Length; i++) samples[i] = System.BitConverter.ToInt16(b, i * 2) / 32768f;
+            }
             c = AudioClip.Create(name, samples.Length, 1, SoundRate, false);
             c.SetData(samples, 0);
             return sounds[name] = c;
+        }
+
+        static bool Has(string name) => typeof(Assets).Assembly.GetManifestResourceInfo("LobCorpItems." + name) != null;
+
+        static readonly int[] AdpcmSteps = {
+            7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97,
+            107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796,
+            876, 963, 1060, 1166, 1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428,
+            4871, 5358, 5894, 6484, 7132, 7845, 8630, 9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350,
+            22385, 24623, 27086, 29794, 32767 };
+        static readonly int[] AdpcmIndex = { -1, -1, -1, -1, 2, 4, 6, 8 };
+
+        /// <summary>IMA ADPCM, as tools/pcm_to_adpcm.py writes it: a sample count, then two 4-bit codes a byte.</summary>
+        static float[] Adpcm(byte[] b)
+        {
+            int n = System.BitConverter.ToInt32(b, 0);
+            var samples = new float[n];
+            int pred = 0, idx = 0;
+            for (int i = 0; i < n; i++)
+            {
+                int code = (b[4 + (i >> 1)] >> ((i & 1) * 4)) & 15;
+                int step = AdpcmSteps[idx];
+                int delta = step >> 3;
+                if ((code & 4) != 0) delta += step;
+                if ((code & 2) != 0) delta += step >> 1;
+                if ((code & 1) != 0) delta += step >> 2;
+                pred = Mathf.Clamp((code & 8) != 0 ? pred - delta : pred + delta, -32768, 32767);
+                idx = Mathf.Clamp(idx + AdpcmIndex[code & 7], 0, 88);
+                samples[i] = pred / 32768f;
+            }
+            return samples;
         }
 
         static AudioSource Source(string label, AudioClip clip, Transform parent, float volume, float maxDistance)
