@@ -10,8 +10,8 @@ namespace LobCorpItems
     /// O-05-47, Don't Touch Me: a yellow box with a big red button. Worth nothing, and not loot: it turns up now and
     /// then on its own, outside the level's valuables. Grabbing it presses the button. Things that shouldn't happen,
     /// happen, and the more it's pressed in a level the worse they can get: each press picks at random among all the
-    /// outcomes its count has reached.
-    ///   1st press on:  the presser's screen cracks, for the rest of the level
+    /// outcomes its count has reached, never the same as the press before.
+    ///   1st press on:  the presser's screen cracks, for the rest of the level (again: it cracks further)
     ///   2nd press on:  or the presser drops dead, or it explodes
     ///   3rd press on:  or a blast goes off everywhere at once: on every player, every monster and all round the level
     ///   4th press on:  or everything freezes, the screen tears, and the host's game closes
@@ -66,7 +66,7 @@ namespace LobCorpItems
         /// <summary>When a level is ready, the host may put one somewhere a small valuable could go.</summary>
         internal static void LevelReady()
         {
-            presses = 0;
+            presses = 0; last = -1;
             if (prefab == null || !SemiFunc.IsMasterClientOrSingleplayer() || !SemiFunc.RunIsLevel()) return;
             float roll = Random.value;
             if (roll >= Plugin.DtmChance.Value) { Plugin.Log.LogInfo($"Don't Touch Me isn't in this level (rolled {roll:0.00}, needs under {Plugin.DtmChance.Value:0.00})."); return; }
@@ -133,6 +133,7 @@ namespace LobCorpItems
         // ------------------------------------------------------------------ pressing (host)
 
         static int presses;                  // this level's presses, on the host
+        static int last = -1;                // and what the last one did: never the same twice running
         PhysGrabObject grab;
         PhotonView view;
         Transform button;
@@ -165,7 +166,9 @@ namespace LobCorpItems
             presses++;
             var open = new List<Outcome>();
             for (int i = 0; i < Tier.Length; i++) if (presses >= Tier[i]) open.Add((Outcome)i);
+            if (open.Count > 1) open.Remove((Outcome)last);
             var what = open[Random.Range(0, open.Count)];
+            last = (int)what;
             Vector3[] points = what == Outcome.Blast ? BlastPoints() : new Vector3[0];
             int id = presser.photonView ? presser.photonView.ViewID : -1;
             Plugin.Log.LogInfo($"Don't Touch Me pressed ({presses}): {what}.");
@@ -275,7 +278,8 @@ namespace LobCorpItems
                 }
             }
 
-            RawImage crack, crash;
+            readonly List<RawImage> cracks = new List<RawImage>();
+            RawImage crash;
             string crackLevel;
 
             RawImage Layer(string tex)
@@ -292,10 +296,20 @@ namespace LobCorpItems
 
             internal static void Crack()
             {
+                // each one breaks it further: another crack over the last, turned and placed differently
                 var o = Instance;
-                if (!o.crack) o.crack = o.Layer(CrackTex);
-                o.crack.enabled = true;
-                o.crack.uvRect = new Rect(Random.value < 0.5f ? 0f : 1f, 0f, Random.value < 0.5f ? 1f : -1f, 1f);   // a different break
+                if (o.crackLevel != LevelName) { foreach (var c in o.cracks) if (c) Object.Destroy(c.gameObject); o.cracks.Clear(); }
+                var img = o.Layer(CrackTex);
+                int n = o.cracks.Count;
+                bool fx = Random.value < 0.5f, fy = n > 0 && Random.value < 0.5f;
+                img.uvRect = new Rect(fx ? 1f : 0f, fy ? 1f : 0f, fx ? -1f : 1f, fy ? -1f : 1f);
+                if (n > 0)
+                {
+                    img.rectTransform.localScale = Vector3.one * (1f + 0.25f * n);
+                    img.rectTransform.anchoredPosition = new Vector2(Random.Range(-300f, 300f), Random.Range(-160f, 160f));
+                    img.rectTransform.localRotation = Quaternion.Euler(0f, 0f, Random.Range(-25f, 25f));
+                }
+                o.cracks.Add(img);
                 o.crackLevel = LevelName;
             }
 
@@ -304,7 +318,7 @@ namespace LobCorpItems
             void Update()
             {
                 // the crack lasts the level
-                if (crack && crack.enabled && (!SemiFunc.RunIsLevel() || LevelName != crackLevel)) crack.enabled = false;
+                if (cracks.Count > 0 && (!SemiFunc.RunIsLevel() || LevelName != crackLevel)) { foreach (var c in cracks) if (c) Object.Destroy(c.gameObject); cracks.Clear(); }
             }
 
             /// <summary>Everything stops: the picture freezes where it is, tears and stutters; then the end.</summary>
@@ -328,7 +342,7 @@ namespace LobCorpItems
                     rt.offsetMin = rt.offsetMax = Vector2.zero;
                     img.uvRect = new Rect(0f, i / (float)Strips, 1f, 1f / Strips);
                 }
-                if (o.crack) o.crack.transform.SetAsLastSibling();           // the crack stays over it
+                foreach (var c in o.cracks) if (c) c.transform.SetAsLastSibling();    // the cracks stay over it
                 Time.timeScale = 0f;
                 if (PlayerController.instance) PlayerController.instance.InputDisable(10f);
                 float t0 = Time.realtimeSinceStartup;
