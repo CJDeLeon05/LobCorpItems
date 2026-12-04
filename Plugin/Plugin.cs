@@ -69,6 +69,11 @@ namespace LobCorpItems
         internal static ConfigEntry<int> MirrorValueMin, MirrorValueMax, MirrorRepeatLoss;
         internal static ConfigEntry<float> MirrorVolume;
 
+        // ---- T-09-94 You Must Be Happy ---------------------------------------------------------------------
+        internal static ConfigEntry<bool> HappySpawns;
+        internal static ConfigEntry<int> HappyValueMin, HappyValueMax, HappyDoomAt;
+        internal static ConfigEntry<float> HappyScale, HappyVolume;
+
         private void Awake()
         {
             Log = Logger;
@@ -184,6 +189,14 @@ namespace LobCorpItems
             MirrorRepeatLoss = Config.Bind(ma, "RepeatLoss", 2, "Face it more than once in a level and you come out with this many fewer upgrades each time after the first (Lob Corp: 20 stat points).");
             MirrorVolume = Config.Bind(ma, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
+            const string hy = "You Must Be Happy";
+            HappySpawns = Config.Bind(hy, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
+            HappyValueMin = Config.Bind(hy, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
+            HappyValueMax = Config.Bind(hy, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
+            HappyScale = Config.Bind(hy, "BuffScale", 1f, "Upgrades given (YES) or taken (NO) of each of health, stamina, strength and speed: (seconds inside)² / 60 times this, for at most 30 s (15 each at 1).");
+            HappyDoomAt = Config.Bind(hy, "DoomAt", 20, "Given this many upgrades or more in all, you die a few seconds into the next level (Lob Corp: 200 stat points). 0: never.");
+            HappyVolume = Config.Bind(hy, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -197,6 +210,7 @@ namespace LobCorpItems
             Try("Giant Tree Sap", GiantTreeSap.BuildAndRegister);
             Try("We Can Change Anything", WeCanChangeAnything.BuildAndRegister);
             Try("Mirror of Adjustment", MirrorOfAdjustment.BuildAndRegister);
+            Try("You Must Be Happy", YouMustBeHappy.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)
