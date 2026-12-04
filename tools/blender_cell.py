@@ -18,7 +18,7 @@ os.makedirs(OUT, exist_ok=True)
 # item: (source, roots or meshes, height it is shown at (m), in a pod?, cell number, extra)
 ITEMS = {
     "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75, "turn": 215, "halo": 0.39}),
-    "redshoes": ("redshoes.blend", ["RedShoe"], 0.048, False, "08", {"pair": True, "close": True}),   # real size: the camera crouches
+    "redshoes": ("redshoes.blend", ["RedShoe"], 0.048, False, "08", {"pair": True, "pedestal": True, "cam": ((0.15, -2.1, 1.25), (0.0, 0.2, 0.68))}),   # real size, on their cushion and stand as in Lob Corp
     "theresia": ("theresia.blend", ["Theresia", "TheresiaDancer"], 0.8, True, "09", {}),
     "bald":     ("mesh", [("bald", "bald_notbald")], 0.85, False, "11", {"lift": 0.55}),
     "dtm":      ("mesh", [("dtm", "dtm_albedo"), ("dtm_button", "dtm_albedo")], 0.95, False, "47", {}),
@@ -153,6 +153,48 @@ def pod():
         l.data.energy = 25; l.data.color = (0.45, 0.75, 1.0); l.location = (0, 0, z + (0.15 if z < 1 else -0.15))
     return 0.43, POD_TOP - 0.03          # the space inside
 
+def pedestal():
+    """the Red Shoes' stand in Lob Corp: a white goblet of a stand, a lavender cushion on it. Returns the cushion's top"""
+    prof = [(0, 0), (0.2, 0), (0.2, 0.025), (0.12, 0.05), (0.04, 0.09), (0.03, 0.16), (0.03, 0.66), (0.05, 0.74),
+            (0.14, 0.82), (0.22, 0.87), (0.25, 0.9), (0.24, 0.915), (0, 0.9)]
+    bm = bmesh.new(); seg = 48; rings = []
+    for k in range(seg):
+        a = 2 * math.pi * k / seg
+        rings.append([bm.verts.new((r * math.cos(a), r * math.sin(a), z)) for r, z in prof])
+    for k in range(seg):
+        A, B = rings[k], rings[(k + 1) % seg]
+        for i in range(len(prof) - 1):
+            if prof[i][0] == 0 and prof[i + 1][0] == 0: continue
+            vs = [A[i], B[i], B[i + 1], A[i + 1]]
+            if prof[i][0] == 0: vs = [A[i], B[i + 1], A[i + 1]]
+            elif prof[i + 1][0] == 0: vs = [A[i], B[i], A[i + 1]]
+            try: bm.faces.new(vs)
+            except ValueError: pass
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new("stand"); bm.to_mesh(me); bm.free(); me.materials.append(mat("stand", (236, 236, 240), 0.25))
+    for p in me.polygons: p.use_smooth = True
+    link(bpy.data.objects.new("stand", me))
+    # the pillow: puffed in the middle, pinched to its seam at the edges and corners
+    N, W, T = 24, 0.21, 0.07
+    bm = bmesh.new(); top, bot = {}, {}
+    for i in range(N + 1):
+        for j in range(N + 1):
+            u, v = 2 * i / N - 1, 2 * j / N - 1
+            puff = T * ((1 - u * u) * (1 - v * v)) ** 0.45
+            x, y = W * u * (1 - 0.06 * v * v), W * v * (1 - 0.06 * u * u)     # the sides draw in a little, as a stuffed pillow's do
+            top[i, j] = bm.verts.new((x, y, puff)); bot[i, j] = top[i, j] if i in (0, N) or j in (0, N) else bm.verts.new((x, y, -puff * 0.6))
+    for i in range(N):
+        for j in range(N):
+            for d, flip in ((top, False), (bot, True)):
+                q = [d[i, j], d[i + 1, j], d[i + 1, j + 1], d[i, j + 1]]
+                try: bm.faces.new(q[::-1] if flip else q)
+                except ValueError: pass
+    me = bpy.data.meshes.new("pillow"); bm.to_mesh(me); bm.free(); me.materials.append(mat("pillow", (160, 140, 200), 0.85))
+    for p in me.polygons: p.use_smooth = True
+    pl = link(bpy.data.objects.new("pillow", me)); pl.location = (0, 0, 0.93)
+    return pl
+
 # ---------------------------------------------------------------- the abnormality
 def read_mesh(name, albedo):
     """an assets/*.mesh (Unity axes) back into Blender, with its albedo"""
@@ -281,6 +323,8 @@ def render(name):
         z0 = (lo_ + hi_) / 2 - height / 2
     else:
         z0 = extra.get("lift", 0.0)
+        pillow = pedestal() if extra.get("pedestal") else None
+        if pillow: z0 = pillow.location.z + 0.06          # on the puff, sinking in a little
     top, lo, hi = load_item(src, roots)
     place(top, lo, hi, height, z0, extra.get("stand", False))
     if extra.get("turn"): top.rotation_euler.z += math.radians(extra["turn"])
@@ -292,6 +336,12 @@ def render(name):
         top.location.x -= w_ * 0.6; twin.location.x += w_ * 0.6
         top.rotation_euler.z = math.radians(10); twin.rotation_euler.z = math.radians(-6)
     if extra.get("halo") is not None: halo(Vector((0, 0, z0 + height * extra["halo"])), height)
+    if not in_pod and extra.get("pedestal"):          # the shoes side on, toes to the right, and the pillow tipped up toward us, as in Lob Corp
+        tilt = link(bpy.data.objects.new("tilt", None)); tilt.location = pillow.location
+        bpy.context.view_layer.update()
+        for o in [pillow] + [o for o in bpy.context.scene.objects if o.type == "EMPTY" and o.name.startswith("item")]:
+            mw = o.matrix_world.copy(); o.parent = tilt; o.matrix_world = mw
+        tilt.rotation_mode = "ZYX"; tilt.rotation_euler = (math.radians(18), 0, math.radians(-75))   # toes to our right, then tipped up
     # REPO's light: a dim, warm room, one ceiling lamp, and the player's flashlight on the abnormality
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.045, 0.04, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
@@ -300,11 +350,12 @@ def render(name):
     cam = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))); sc.camera = cam
     cam.data.lens = 34; cam.location = (0.45, -4.9, 1.45)
     aim = Vector((0.35, 0.6, 1.2))
-    if extra.get("close"): cam.location = (0.12, -0.75, 0.22); aim = Vector((0.0, 0.25, 0.1))
+    if extra.get("cam"): cam.location = extra["cam"][0]; aim = Vector(extra["cam"][1])
     cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
     fl = link(bpy.data.objects.new("flashlight", bpy.data.lights.new("flashlight", "SPOT")))
     fl.data.energy = 520; fl.data.spot_size = math.radians(38); fl.data.spot_blend = 0.6; fl.data.color = (1.0, 0.93, 0.8)
     fl.location = cam.location + Vector((0.25, 0.3, -0.25))
+    fl.data.energy *= min(1.0, ((cam.location - aim).length / 5.6) ** 2)      # the same light on it, however close we stand
     fl.rotation_euler = (Vector((0, 0.2, z0 + height * 0.5)) - fl.location).to_track_quat("-Z", "Y").to_euler()
     sc.render.engine = "BLENDER_EEVEE"
     LOW = 3                                           # REPO renders small and blows it up: chunky pixels
