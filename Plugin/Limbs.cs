@@ -22,7 +22,7 @@ namespace LobCorpItems
         internal static void BuildAndRegister()
         {
             var arm = Loot.CloneValuable(Loot.Small, ArmPrefabName, out _, out var box);
-            Loot.Feel(arm, "Light++", "Strong", "Flesh Small");          // somebody's arm
+            Loot.Feel(arm, "Light++", "Strong", "Flesh Small");          // somebody's arm (and sounds like their head: see Dress)
             var model = new GameObject("Arm Model") { layer = arm.layer };   // mesh and colour come from the player
             model.transform.SetParent(arm.transform, false);
             model.AddComponent<MeshFilter>();
@@ -165,9 +165,23 @@ namespace LobCorpItems
         internal void Dress(int playerViewID, int side)
         {
             if (dressed) return;
-            var src = Limbs.ArmRenderer(SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID), side);
+            var player = SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID);
+            var src = Limbs.ArmRenderer(player, side);
             if (!src) return;
             dressed = true;
+            // it knocks about like the player's own head does when they've died
+            var head = player.playerDeathHead;
+            var headHit = head ? head.GetComponent<PhysGrabObjectImpactDetector>() : null;
+            var headNv = head ? head.GetComponent<NotValuableObject>() : null;
+            PhysAudio sound = headHit && headHit.impactAudio ? headHit.impactAudio : headNv ? headNv.audioPreset : null;
+            if (sound)
+            {
+                float pitch = headNv ? headNv.audioPresetPitch : 1f;
+                var v = GetComponent<ValuableObject>();
+                if (v) { v.audioPreset = sound; v.audioPresetPitch = pitch; }
+                var hit = GetComponent<PhysGrabObjectImpactDetector>();
+                if (hit) { hit.impactAudio = sound; hit.impactAudioPitch = pitch; hit.audioActive = true; }
+            }
             var model = transform.Find("Arm Model");
             var mf = src.GetComponent<MeshFilter>();
             model.GetComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
