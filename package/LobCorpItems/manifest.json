@@ -2,7 +2,7 @@
     "name": "LobCorpItems",
     "version_number": "0.12.4",
     "website_url": "",
-    "description": "Adds 4 Lobotomy Corporation abnormalities to the shop and 7 to find in levels, from O-03-03 to D-09-104.",
+    "description": "Adds 4 Lobotomy Corporation abnormalities to the shop and 10 to find in levels, from O-03-03 to D-09-104.",
     "dependencies": [
         "BepInEx-BepInExPack-5.4.2305",
         "Zehs-REPOLib-4.5.1"
