@@ -88,7 +88,7 @@ namespace LobCorpItems
 
         static bool IsHost => SemiFunc.IsMasterClientOrSingleplayer();
         static string hint;
-        static string Hint => hint ??= "Drink <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+        static string Hint => hint ??= DisplayName + " - " + "Drink <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         void Send(string rpc, params object[] args)
         {

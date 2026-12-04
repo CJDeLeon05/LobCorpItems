@@ -111,7 +111,7 @@ namespace LobCorpItems
         }
 
         static string hint;
-        static string Hint => hint ??= "Stop <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+        static string Hint => hint ??= DisplayName + " - " + "Stop <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         bool MeInside(PlayerAvatar me)
         {
@@ -126,6 +126,7 @@ namespace LobCorpItems
             Tell.Tick();
             var me = PlayerAvatar.instance;
             bool level = SemiFunc.RunIsLevel();
+            if (grab && grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, DisplayName);
 
             if (Running)
             {

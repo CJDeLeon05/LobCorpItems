@@ -138,7 +138,7 @@ namespace LobCorpItems
         static bool IsHost => SemiFunc.IsMasterClientOrSingleplayer();
         static string hint, offHint;
         static string Key => "<color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
-        static string Hint => hint ??= "Wear " + Key;
+        static string Hint => hint ??= DisplayName + " - " + "Wear " + Key;
         static string OffHint => offHint ??= "Taking off the bracelet... " + Key;
 
         void Send(string rpc, params object[] args)

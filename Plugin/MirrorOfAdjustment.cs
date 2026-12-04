@@ -73,7 +73,7 @@ namespace LobCorpItems
         }
 
         static string hint;
-        static string Hint => hint ??= "Face yourself <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+        static string Hint => hint ??= DisplayName + " - " + "Face yourself <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         void Update()
         {

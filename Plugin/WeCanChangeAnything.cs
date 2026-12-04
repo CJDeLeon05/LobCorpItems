@@ -77,7 +77,7 @@ namespace LobCorpItems
         }
 
         static string hint;
-        static string Hint => hint ??= "Step inside <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+        static string Hint => hint ??= DisplayName + " - " + "Step inside <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         static bool IsHost => SemiFunc.IsMasterClientOrSingleplayer();
 

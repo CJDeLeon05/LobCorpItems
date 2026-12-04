@@ -135,7 +135,7 @@ namespace LobCorpItems
 
         // ------------------------------------------------------------------ every frame
 
-        static string Hint(int n) => (n >= Cranks ? "" : $"Crank ({n}/{Cranks}) <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>");
+        static string Hint(int n) => DisplayName + (n >= Cranks ? "" : $" - Crank ({n}/{Cranks}) <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>");
 
         void Update()
         {
@@ -143,7 +143,7 @@ namespace LobCorpItems
             Loot.HoldUpright(grab, 6f);
             bool dead = spent || Fate.ThisLevel;
             if (grab && grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null && !charging)
-                ItemInfoUI.instance.ItemInfoText(null, dead ? "It has stopped." : Hint(turned));
+                ItemInfoUI.instance.ItemInfoText(null, dead ? DisplayName + " - It has stopped." : Hint(turned));
 
             if (!dead && !charging && SemiFunc.RunIsLevel() && grab && grab.grabbedLocal && SemiFunc.InputDown(InputKey.Interact)
                 && PlayerAvatar.instance && !PlayerAvatar.instance.deadSet && Time.time - lastCrank > 1.2f)

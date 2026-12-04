@@ -124,7 +124,7 @@ namespace LobCorpItems
 
         static string hint;
         /// <summary>"Bald is awesome! [E]": the game's own label for a thing you can use, with the player's own key.</summary>
-        static string Hint => hint ??= "Bald is awesome! <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+        static string Hint => hint ??= DisplayName + " - " + "Bald is awesome! <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         float calledUntil, nextCall;
 

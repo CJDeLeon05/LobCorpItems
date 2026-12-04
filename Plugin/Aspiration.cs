@@ -308,7 +308,7 @@ namespace LobCorpItems
                     {
                         float limit_ = Plugin.AspirationSeconds.Value;
                         float left = Mathf.Max(limit_ - (now - mineSince[a]), limit_ - (now - levelStart));
-                        if (left > 0f) ItemInfoUI.instance.ItemInfoText(null, $"Don't let go: {Mathf.CeilToInt(left)}");
+                        if (left > 0f) ItemInfoUI.instance.ItemInfoText(null, $"{(a.kind == Kind.Heart ? HeartName : NotesName)} - Don't let go: {Mathf.CeilToInt(left)}");
                     }
                     return;
                 }
