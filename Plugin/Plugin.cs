@@ -178,7 +178,7 @@ namespace LobCorpItems
             MaidenSpawns = Config.Bind(wc, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
             MaidenValueMin = Config.Bind(wc, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
             MaidenValueMax = Config.Bind(wc, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
-            MaidenValuePerTick = Config.Bind(wc, "ValuePerTurnPercent", 1f, "How much more it's worth, in percent, each time its screws turn on someone inside.");
+            MaidenValuePerTick = Config.Bind(wc, "ValuePercentPerTurn", 2f, "How much more it's worth, in percent, each time its screws turn on someone inside.");
             MaidenDamage = Config.Bind(wc, "DamagePerTurn", 5, new ConfigDescription("Damage each turn of its screws does; the same every turn, the turns just come faster. At 5, a player with 100 health lasts 20 turns, about 19 seconds.", new AcceptableValueRange<int>(1, 100)));
             MaidenVolume = Config.Bind(wc, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 

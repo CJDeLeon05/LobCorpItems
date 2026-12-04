@@ -7,7 +7,7 @@ namespace LobCorpItems
     /// <summary>
     /// "We Can Change Anything": a semibot-shaped iron maiden, a little taller than a player. Loot. Hold it and press
     /// [E] and it takes you: its doors swing open, you're inside, they shut. You can't get out. Its screws turn faster
-    /// and faster, each turn hurting the same (every 2 - 0.1n s; the hurt doesn't grow, the turns just come faster), and each turn it's worth 1%
+    /// and faster, each turn hurting the same (every 2 - 0.1n s; the hurt doesn't grow, the turns just come faster), and each turn it's worth 2%
     /// more. When you die it opens and spits your head out, and its inside is red from then on.
     /// The host counts the turns and the money; the one inside takes the hurt in their own game, so their own health
     /// and death work as usual.
