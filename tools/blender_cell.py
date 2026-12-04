@@ -18,7 +18,7 @@ os.makedirs(OUT, exist_ok=True)
 # item: (source, roots or meshes, height it is shown at (m), in a pod?, cell number, extra)
 ITEMS = {
     "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75, "turn": 215, "halo": 0.39}),
-    "redshoes": ("redshoes.blend", ["RedShoe"], 0.5, False, "08", {"pair": True}),
+    "redshoes": ("redshoes.blend", ["RedShoe"], 0.048, False, "08", {"pair": True, "close": True}),   # real size: the camera crouches
     "theresia": ("theresia.blend", ["Theresia", "TheresiaDancer"], 0.8, True, "09", {}),
     "bald":     ("mesh", [("bald", "bald_notbald")], 0.85, False, "11", {"lift": 0.55}),
     "dtm":      ("mesh", [("dtm", "dtm_albedo"), ("dtm_button", "dtm_albedo")], 0.95, False, "47", {}),
@@ -300,6 +300,7 @@ def render(name):
     cam = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))); sc.camera = cam
     cam.data.lens = 34; cam.location = (0.45, -4.9, 1.45)
     aim = Vector((0.35, 0.6, 1.2))
+    if extra.get("close"): cam.location = (0.12, -0.75, 0.22); aim = Vector((0.0, 0.25, 0.1))
     cam.rotation_euler = (aim - cam.location).to_track_quat("-Z", "Y").to_euler()
     fl = link(bpy.data.objects.new("flashlight", bpy.data.lights.new("flashlight", "SPOT")))
     fl.data.energy = 520; fl.data.spot_size = math.radians(38); fl.data.spot_blend = 0.6; fl.data.color = (1.0, 0.93, 0.8)
