@@ -27,7 +27,7 @@ Prices, values, spawn chances and most timings can be changed in the config. Eve
 
 ## Credits
 
-- Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale, made under Project Moon's fan content guidelines. The items' looks and sounds come from Lobotomy Corporation's own art and audio.
+- Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale. The items' looks and sounds come from Lobotomy Corporation's own art and audio.
 - The Red Shoes are shaped round "Human Foot 3D Model" by **byzmod3d** (CC0), from OpenGameArt.
 - The Heart of Aspiration is shaped from "Human Heart" by **Scribe** (Daniel Stephens, CC0), from OpenGameArt.
 - One Sin's skull is built on "Skull" by **Vladimir Petkovic** (CC0), from the Khronos glTF sample assets.
