@@ -328,8 +328,7 @@ namespace LobCorpItems
         {
             var cam = CameraT;
             if (cam) Assets.Play(Assets.LoadSound(Alarm), cam, LocalInside ? 0.35f : 0.9f, 10f);
-            if (LocalInside) Tell.Local("Outside, it is getting worse.", 4f);
-            else
+            if (!LocalInside)
             {
                 Tell.Local("Everything has broken out.", 4f);
                 if (CameraGlitch.Instance) CameraGlitch.Instance.PlayLong();
