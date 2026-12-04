@@ -75,7 +75,8 @@ namespace LobCorpItems
         int turned;                 // tubes lit, as everyone sees it
         bool charging, spent;
         float crankSpin, lastCrank = -9f, chargeStart;
-        int counter;                // the time it shows, running backwards
+        int counter;                // winding back: the time it shows, running backwards from the time it caught
+        readonly int[] caught = new int[4];   // each tube, lit: one digit of the clock's time then (HH:MM, as Lob Corp)
         float counterAt;
         ParticleSystem energy;
         UnityEngine.Light roomGlow;
@@ -106,7 +107,7 @@ namespace LobCorpItems
                 litMat = Glass(DisplayName + " Lit Glass", amber, 0.38f, Amber * 0.5f);
             }
             tick = Assets.Loop(Assets.LoadSound(Tick), transform, Plugin.ClockVolume.Value * 0.6f, 8f);
-            counter = Random.Range(1000, 10000); counterAt = Time.time;
+            counterAt = Time.time;
             Show();
         }
 
@@ -190,9 +191,9 @@ namespace LobCorpItems
                 crankSpin -= step;
             }
 
-            // its time runs backwards; faster and faster as it charges
-            float every = charging ? Mathf.Lerp(0.25f, 0.02f, (Time.time - chargeStart) / Plugin.ClockChargeSeconds.Value) : 1f;
-            if (Time.time - counterAt > every)
+            // winding back, its time runs backwards; faster and faster
+            float every = Mathf.Lerp(0.25f, 0.02f, (Time.time - chargeStart) / Plugin.ClockChargeSeconds.Value);
+            if (charging && Time.time - counterAt > every)
             {
                 counterAt = Time.time;
                 counter = counter <= 0 ? 9999 : counter - 1;
@@ -210,7 +211,7 @@ namespace LobCorpItems
                 bool lit = !dead && (i < turned || charging);
                 tubes[i].sharedMaterial = lit && litMat ? litMat : glassMat;
                 if (glows[i]) glows[i].enabled = lit;
-                int d = counter / (int)Mathf.Pow(10, 3 - i) % 10;
+                int d = charging ? counter / (int)Mathf.Pow(10, 3 - i) % 10 : caught[i];
                 for (int k = 0; k < 2; k++)
                 {
                     var r = digits[i * 2 + k];
@@ -228,14 +229,20 @@ namespace LobCorpItems
         {
             if (!SemiFunc.IsMasterClientOrSingleplayer() || spent || charging || Fate.ThisLevel || turned >= Cranks) return;
             int n = turned + 1;
-            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(TurnedRPC), RpcTarget.All, n, who);
-            else TurnedRPC(n, who);
+            // the tube it lights catches a digit of the time now (the host's clock, so everyone sees the same)
+            var now = System.DateTime.Now;
+            int hhmm = now.Hour * 100 + now.Minute;
+            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(TurnedRPC), RpcTarget.All, n, who, hhmm);
+            else TurnedRPC(n, who, hhmm);
         }
 
         [PunRPC]
-        public void TurnedRPC(int n, int who)
+        public void TurnedRPC(int n, int who, int hhmm)
         {
             turned = n;
+            // Lob Corp: tube 1 the hour's tens, 2 its ones, 3 the minute's tens, 4 its ones
+            if (n >= 1 && n <= 4) caught[n - 1] = hhmm / (int)Mathf.Pow(10, 4 - n) % 10;
+            if (n >= Cranks) counter = caught[0] * 1000 + caught[1] * 100 + caught[2] * 10 + caught[3];
             crankSpin += 360f;
             Assets.Play(Assets.LoadSound(Light), transform, Plugin.ClockVolume.Value, 14f);
             Show();
