@@ -8,7 +8,7 @@ namespace LobCorpItems
 {
     /// <summary>
     /// D-09-104, Backward Clock: a wooden cabinet of four tubes and a crank. Hold it and press [E] to crank it; each
-    /// turn lights a tube. On the fourth, it winds itself back: golden energy fills the room, and everyone goes back to
+    /// turn lights a tube. On the fifth, with all four lit, it winds itself back: golden energy fills the room, and everyone goes back to
     /// the start of the level, a new layout, all alive again. Except whoever turned it the last time: they stay behind.
     /// In the restarted level they are dead, and their head is not there to bring back.
     /// The host counts the turns and restarts the level; each game shows the energy and kills its own player if that
@@ -21,7 +21,7 @@ namespace LobCorpItems
         const string Mesh = "clock", CrankMesh = "clock_crank", TubeMesh = "clock_tube";
         const string Tick = "clock_tick", Light = "clock_light", Start_ = "clock_start", Loop = "clock_loop", Rewind = "clock_rewind", Finish = "clock_finish";
         const string Streak = "clock_streak", FlashTex = "clock_flash";
-        const int Cranks = 4;
+        const int Cranks = 5;           // four light the tubes; the fifth winds it back
         static readonly float[] TubeX = { 0.24f, 0.08f, -0.08f, -0.24f };   // the viewer's left first
         const float TubeFoot = 0.469f;
         static readonly Vector3 Pivot = new Vector3(-0.434f, 0.27f, 0f);
