@@ -177,6 +177,7 @@ namespace LobCorpItems
         static GameObject Strip(GameObject g)
         {
             g.name = g.name.Replace("(Clone)", "").Trim();
+            foreach (var j in g.GetComponentsInChildren<Joint>(true)) Object.DestroyImmediate(j);   // first: the bodies they hang on can't go while they're there
             for (int pass = 0; pass < 4; pass++)
                 foreach (var c in g.GetComponentsInChildren<Component>(true))
                 {

@@ -160,7 +160,11 @@ namespace LobCorpItems
             if (SemiFunc.IsMasterClientOrSingleplayer() && grab)
             {
                 grab.OverrideKinematic(0.2f); grab.OverrideIndestructible(0.2f);
-                if (grab.rb) { grab.rb.isKinematic = true; grab.rb.linearVelocity = Vector3.zero; grab.rb.angularVelocity = Vector3.zero; }
+                if (grab.rb && !grab.rb.isKinematic)
+                {
+                    grab.rb.linearVelocity = Vector3.zero; grab.rb.angularVelocity = Vector3.zero;   // (only while it can still move: a frozen body logs a warning for this, every frame)
+                    grab.rb.isKinematic = true;
+                }
                 if ((transform.position - anchor).sqrMagnitude > 0.0001f || Quaternion.Angle(transform.rotation, anchorRot) > 0.1f)
                     transform.SetPositionAndRotation(anchor, anchorRot);
             }
