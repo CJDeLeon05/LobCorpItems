@@ -32,11 +32,16 @@ M = {
     "flesh": mat("flesh", (178, 18, 26), 0.55),
     "flesh_dark": mat("flesh_dark", (150, 22, 30), 0.4),      # the folds low on the front
     "vessel": mat("vessel", (160, 16, 24), 0.55),
-    "wound": mat("wound", (92, 34, 34), 0.8),
     "wound_deep": mat("wound_deep", (58, 22, 24), 0.85),
-    "core": mat("core", (255, 40, 40), 0.3, 4.0),
+    "clump": mat("clump", (74, 24, 26), 0.8),
+    "core": mat("core", (255, 40, 40), 0.3, 12.0),
     "floor": mat("floor", (70, 72, 76), 0.9),
 }
+def see_through(m, alpha):
+    """the preview only: the game makes these materials itself"""
+    m.node_tree.nodes["Principled BSDF"].inputs["Alpha"].default_value = alpha
+    m.surface_render_method = "BLENDED"; m.use_backface_culling = True
+see_through(M["flesh"], 0.75); see_through(M["clump"], 0.8)
 def link(o): sc.collection.objects.link(o); return o
 
 # ---------------------------------------------------------------- the heart from the CC0 model, at rest, subdivided
@@ -108,21 +113,9 @@ for k in range(3):
     cz = Z0 + (0.12 + 0.07 * k) * HH
     band = np.exp(-((pz - cz - 1.2 * (px - (X0 + 0.62 * W)) ** 2 / W) / 0.0025) ** 2) * np.clip((px - X0 - 0.3 * W) / (0.1 * W), 0, 1)
     front = front * (1 - 0.4 * band[..., None])
-# the wound
-lum = np.vectorize(lumpy)(px, pz)
-n1 = smooth_noise(6); n2 = smooth_noise(2)
-clot = np.clip((1.05 - lum + 0.08 * n1) / 0.08, 0, 1)
-deep = np.clip((0.62 - lum + 0.12 * n1) / 0.1, 0, 1)
-woundc = np.array((92, 34, 34.0)) * (1 + 0.12 * n2)[..., None]
-deepc = np.array((58, 22, 24.0)) * (1 + 0.15 * n2)[..., None]
-front = front * (1 - clot[..., None]) + woundc * clot[..., None]
-front = front * (1 - deep[..., None]) + deepc * deep[..., None]
-# the red glow round its middle
-g = np.exp(-(lum / 0.3) ** 2)
-front = front * (1 - 0.7 * g[..., None]) + np.array((235, 40, 40.0)) * 0.7 * g[..., None]
 # the thin dark line from the wound up the front (the sprite)
 lx = WC[0] - 0.004 + 0.01 * (pz - WC[1]) / HH
-line = np.exp(-((px - lx) / 0.0018) ** 2) * (pz > WC[1]) * (pz < Z0 + 0.8 * HH)
+line = np.exp(-((px - lx) / 0.0018) ** 2) * (pz > WC[1] + 0.6 * WR) * (pz < Z0 + 0.8 * HH)
 front = front * (1 - 0.75 * line[..., None]) + np.array((40, 12, 14.0)) * 0.75 * line[..., None]
 img = np.concatenate([front, back], 1)
 img = np.clip(img, 0, 255) / 255.0
@@ -148,21 +141,22 @@ for p in me.polygons:
         uv.data[li].uv = (side + 0.5 * min(max(u, 0.001), 0.999), (co.z - Z0) / HH)
 for p in me.polygons: p.use_smooth = p.material_index != 2
 
-# the wound sinks in a little, ragged
-bm = bmesh.new(); bm.from_mesh(me)
-ymin = min(v.co.y for v in bm.verts)
+# ---------------------------------------------------------------- inside: a dark clump, and a glow at its heart
+# The skin is a little see-through (the game draws it so), and so is the clump: the glow shows through both.
+ymin = min(v.co.y for v in me.vertices)
+CC = Vector((WC[0], ymin + 0.045, WC[1]))
+bm = bmesh.new(); bmesh.ops.create_icosphere(bm, subdivisions=4, radius=WR * 0.95)
 for v in bm.verts:
-    if v.normal.y < -0.3 and v.co.y < ymin + 0.05:
-        r_ = lumpy(v.co.x, v.co.z)
-        if r_ < 1.05: v.co += v.normal * (-0.007 * (1 - r_) + 0.002 * noise.noise(v.co * 160))
-bm.to_mesh(me); bm.free()
-
-# ---------------------------------------------------------------- the glow in the middle of the wound
-bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.009)
-bmesh.ops.scale(bm, vec=(1, 0.4, 1), verts=bm.verts)
-# on the wound's floor: the front surface straight in front of its middle
-hit = min((v.co for v in me.vertices if abs(v.co.x - WC[0]) < 0.012 and abs(v.co.z - WC[1]) < 0.012), key=lambda c: c.y)
-bmesh.ops.translate(bm, vec=(WC[0], hit.y + 0.0015, WC[1]), verts=bm.verts)
+    d = v.co.normalized()
+    v.co = v.co * (1 + 0.25 * noise.noise(d * 2.6 + Vector((3, 1, 2))) + 0.12 * noise.noise(d * 7)) * Vector((1, 0.55, 1))
+    v.co += CC
+cl = bpy.data.meshes.new("clump"); bm.to_mesh(cl); bm.free(); cl.materials.append(M["clump"])
+for p in cl.polygons: p.use_smooth = True
+clump = link(bpy.data.objects.new("heart_clump", cl))
+bm = bmesh.new(); bmesh.ops.create_uvsphere(bm, u_segments=16, v_segments=10, radius=0.012)
+bmesh.ops.scale(bm, vec=(1, 0.5, 1), verts=bm.verts)
+CORE = CC + Vector((0, -WR * 0.95 * 0.55 * 0.55, 0))     # near the clump's front, so it shines through
+bmesh.ops.translate(bm, vec=CORE, verts=bm.verts)
 cm = bpy.data.meshes.new("core"); bm.to_mesh(cm); bm.free(); cm.materials.append(M["core"])
 for p in cm.polygons: p.use_smooth = True
 core = link(bpy.data.objects.new("heart_core", cm))
@@ -172,6 +166,7 @@ def root(name, ps):
     for p in ps: p.parent = r
     return r
 root("Heart", [heart])
+root("HeartClump", [clump])
 root("HeartCore", [core])
 
 # ---------------------------------------------------------------- previews
@@ -182,9 +177,9 @@ w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.node
 def light(loc, energy, size=0.6):
     l = link(bpy.data.objects.new("l", bpy.data.lights.new("l", "AREA"))); l.data.energy = energy; l.data.size = size; l.location = loc
     l.rotation_euler = (Vector((0, 0, 0)) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
-light((-0.5, -0.7, 0.6), 30); light((0.6, -0.2, 0.3), 10); light((0.2, 0.6, 0.5), 8)
+light((-0.5, -0.7, 0.6), 30); pl = link(bpy.data.objects.new("glow", bpy.data.lights.new("glow", "POINT"))); pl.data.energy = 0.6; pl.data.color = (1, 0.15, 0.12); pl.location = CORE + Vector((0, -0.03, 0)); light((0.6, -0.2, 0.3), 10); light((0.2, 0.6, 0.5), 8)
 cam = link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))); sc.camera = cam
-sc.render.engine = "CYCLES"; sc.cycles.samples = 48
+sc.render.engine = "BLENDER_EEVEE"      # it culls back faces as the game does: the see-through skin shows the clump, not its own inside
 def shot(name, loc, target, lens, w_=700, h_=700):
     sc.render.resolution_x, sc.render.resolution_y = w_, h_
     cam.location = loc; cam.data.lens = lens

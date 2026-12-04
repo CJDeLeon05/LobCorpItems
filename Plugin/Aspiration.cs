@@ -20,7 +20,7 @@ namespace LobCorpItems
 
         internal const string HeartPrefab = "Item HeartOfAspiration", NotesPrefab = "Item CrazedResearcherNotes";
         internal const string HeartName = "The Heart of Aspiration", NotesName = "Notes from a Crazed Researcher";
-        const string HeartMesh = "heart", CoreMesh = "heart_core", NotesMesh = "notes";
+        const string HeartMesh = "heart", ClumpMesh = "heart_clump", CoreMesh = "heart_core", NotesMesh = "notes";
         const string BeatSound = "heart_beat", PageSound = "notes_page", DeathSound = "bracelet_death";
         static readonly Color CoreGlow = new Color(1f, 0.16f, 0.14f);
 
@@ -65,11 +65,14 @@ namespace LobCorpItems
             Bounds bounds;
             if (heart)
             {
-                Part(model.transform, "Heart", HeartMesh, Assets.MakeMaterial(baseMat, display, Assets.LoadTexture(HeartMesh + "_albedo"), 0.45f));
+                // the core glows inside a dark clump, both seen through the heart's skin (the sprite): the core is solid,
+                // then the clump is drawn over it, then the skin over both
                 Part(model.transform, "Core", CoreMesh, CoreMaterial(display));
+                Part(model.transform, "Clump", ClumpMesh, SeeThrough(display + " Clump", Assets.LoadPalette(ClumpMesh + "_albedo"), 0.8f, 3000, 0.1f));
+                Part(model.transform, "Heart", HeartMesh, SeeThrough(display, Assets.LoadTexture(HeartMesh + "_albedo"), Plugin.HeartSkinOpacity.Value, 3001, 0.45f));
                 var light = new GameObject("Glow").AddComponent<Light>();
                 light.transform.SetParent(model.transform, false);
-                light.transform.localPosition = new Vector3(0f, -0.01f, -0.13f);     // in front of the wound (the model looks along -z)
+                light.transform.localPosition = new Vector3(0f, -0.01f, -0.12f);     // in front of the wound (the model looks along -z)
                 light.type = LightType.Point; light.color = CoreGlow; light.range = 1.2f; light.intensity = 0.6f; light.shadows = LightShadows.None;
                 var m = Assets.LoadMesh(HeartMesh).bounds;
                 bounds = m;
@@ -121,12 +124,28 @@ namespace LobCorpItems
             g.AddComponent<MeshRenderer>().sharedMaterial = mat;
         }
 
+        /// <summary>Unity's Standard shader in Fade mode: lit, partly see-through.</summary>
+        static Material SeeThrough(string name, Texture2D tex, float alpha, int queue, float smooth)
+        {
+            var m = new Material(Shader.Find("Standard")) { name = name, mainTexture = tex };
+            m.color = new Color(1f, 1f, 1f, alpha);
+            m.SetFloat("_Mode", 2f);
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.DisableKeyword("_ALPHATEST_ON"); m.EnableKeyword("_ALPHABLEND_ON"); m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetFloat("_Glossiness", smooth); m.SetFloat("_Metallic", 0f);
+            m.renderQueue = queue;
+            return m;
+        }
+
         static Material CoreMaterial(string display)
         {
             var m = new Material(Shader.Find("Standard")) { name = display + " Core" };
             m.color = CoreGlow;
             m.EnableKeyword("_EMISSION");
-            m.SetColor("_EmissionColor", CoreGlow * 2f);
+            m.SetColor("_EmissionColor", CoreGlow * 3f);
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             return m;
         }
@@ -184,7 +203,7 @@ namespace LobCorpItems
             float t = phase % 1f;
             float pump = Mathf.Exp(-Mathf.Pow((t - 0.05f) / 0.05f, 2f)) + 0.6f * Mathf.Exp(-Mathf.Pow((t - 0.22f) / 0.05f, 2f));
             model.localScale = Vector3.one * (1f + 0.05f * pump);
-            if (coreMat) coreMat.SetColor("_EmissionColor", CoreGlow * (1.4f + 2.2f * pump));
+            if (coreMat) coreMat.SetColor("_EmissionColor", CoreGlow * (2.2f + 3f * pump));
             if (glow) glow.intensity = 0.4f + 0.7f * pump;
             if (beat) { beat.pitch = rate; beat.mute = Equipped; }
         }

@@ -47,7 +47,7 @@ namespace LobCorpItems
 
         // ---- T-09-77 The Heart of Aspiration, Notes from a Crazed Researcher -----------------------------
         internal static ConfigEntry<int> HeartPriceMin, HeartPriceMax, NotesPriceMin, NotesPriceMax, HeartStrength;
-        internal static ConfigEntry<float> NotesStamina, AspirationSeconds, AspirationVolume;
+        internal static ConfigEntry<float> NotesStamina, AspirationSeconds, AspirationVolume, HeartSkinOpacity;
 
         // ---- T-09-80 Giant Tree Sap ---------------------------------------------------------------------
         internal static ConfigEntry<int> SapPriceMin, SapPriceMax, SapChanceStep, SapChanceMax, SapBurstDamage;
@@ -144,6 +144,7 @@ namespace LobCorpItems
             HeartStrength = Config.Bind(ha, "HeartStrength", 3, "Strength the heart lends while it's in your inventory, in strength upgrades.");
             NotesStamina = Config.Bind(ha, "NotesStamina", 40f, "Stamina the notes lend while they're in your inventory (a stamina upgrade is 10).");
             AspirationSeconds = Config.Bind(ha, "KeepSeconds", 30f, "Let go of either within this many seconds of entering the level, or of picking it up, and it kills you.");
+            HeartSkinOpacity = Config.Bind(ha, "HeartSkinOpacity", 0.75f, new ConfigDescription("How solid the heart's outer skin is; lower shows more of the dark clump and the glow inside. Takes effect after a restart.", new AcceptableValueRange<float>(0.3f, 1f)));
             AspirationVolume = Config.Bind(ha, "Volume", 1f, new ConfigDescription("Loudness of their sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
             const string gs = "Giant Tree Sap";

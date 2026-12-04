@@ -1,5 +1,5 @@
 """T-09-80 Giant Tree Sap: a drop of red sap, round and glossy with darker blotches, gripped by a gnarled dark branch whose
-twigs close round it like a talon, as in the game's sprite (docs/ref/sap_*.png).
+twigs close round it like a talon, wrinkled like a bird's foot and grooved like a root, as in the game's sprite (docs/ref/sap_*.png).
 
 blender -b --factory-startup -P blender_sap.py
 Writes docs/preview/sap*.png and docs/preview/sap.blend, with one root for the exporter:
@@ -44,23 +44,46 @@ for p in me.polygons:
 sap = link(bpy.data.objects.new("sap", me))
 
 # ---------------------------------------------------------------- the branch
-def tube(name, pts, radii, sides=8):
-    """a gnarled tube along pts, radius tapering through radii, its tip closed"""
-    bm = bmesh.new(); rings = []
+def dense(pts, radii, step=0.0012):
+    """the path through pts as a smooth curve (Catmull-Rom), a point every `step` metres"""
+    P = [pts[0] * 2 - pts[1]] + list(pts) + [pts[-1] * 2 - pts[-2]]
+    out, rout = [], []
+    for i in range(1, len(P) - 2):
+        p0, p1, p2, p3 = P[i - 1], P[i], P[i + 1], P[i + 2]
+        n = max(1, int((p2 - p1).length / step))
+        for k in range(n):
+            t = k / n
+            out.append(0.5 * (2 * p1 + (-p0 + p2) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t * t + (-p0 + 3 * p1 - 3 * p2 + p3) * t ** 3))
+            rout.append(radii[i - 1] + (radii[i] - radii[i - 1]) * t)
+    out.append(pts[-1]); rout.append(radii[-1])
+    return out, rout
+
+def tube(name, pts, radii, sides=18):
+    """a gnarled tube along pts, radius tapering through radii, its tip closed. Its skin is a bird's foot gone to wood:
+    tight rings of wrinkles across it (the scales of a claw), long grooves down it (a root's), and both darker inside"""
+    pts, radii = dense(pts, radii)
+    bm = bmesh.new(); rings = []; dark = []
+    t0 = (pts[1] - pts[0]).normalized()
+    a = t0.cross(Vector((0, 0, 1)) if abs(t0.z) < 0.9 else Vector((1, 0, 0))).normalized()
+    u = 0.0; seed = Vector((hash(name) % 97, 3, 5))
     for i, (p, r) in enumerate(zip(pts, radii)):
         t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
-        a = t.cross(Vector((0, 0, 1)) if abs(t.z) < 0.9 else Vector((1, 0, 0))).normalized(); b = t.cross(a)
-        ring = []
+        a = (a - t * a.dot(t)).normalized(); b = t.cross(a)          # carried along, so the tube doesn't twist
+        if i: u += (p - pts[i - 1]).length
+        ring, dk = [], []
         for k in range(sides):
             ang = 2 * math.pi * k / sides
             d = a * math.cos(ang) + b * math.sin(ang)
-            rr = r * (1 + 0.18 * noise.noise(p * 60 + d * 2))
-            ring.append(bm.verts.new(p + d * rr))
-        rings.append(ring)
+            lam = 0.0042 * (1 + 0.2 * noise.noise(seed + Vector((u * 80, 0, 0))))
+            crease = (1 - abs(math.sin(math.pi * u / lam + 0.5 * math.sin(ang) + 0.6 * noise.noise(seed + d * 3 + Vector((u * 150, 0, 0)))))) ** 7
+            groove = (1 - abs(math.sin(ang * 2.5 + 1.5 * noise.noise(seed + Vector((u * 25, k * 0.1, 0)))))) ** 8
+            rr = r * (1 - 0.17 * crease - 0.1 * groove + 0.06 * noise.noise(p * 90 + d * 2))
+            ring.append(bm.verts.new(p + d * rr)); dk.append(crease > 0.6 or groove > 0.75)
+        rings.append(ring); dark.append(dk)
     for i in range(len(rings) - 1):
         for k in range(sides):
             f = bm.faces.new((rings[i][k], rings[i][(k + 1) % sides], rings[i + 1][(k + 1) % sides], rings[i + 1][k]))
-            f.material_index = 1 if noise.noise(pts[i] * 40 + Vector((k, 0, 0))) > 0.35 else 0
+            f.material_index = 1 if dark[i][k] and dark[i + 1][k] else 0
     tip = bm.verts.new(pts[-1] + (pts[-1] - pts[-2]).normalized() * radii[-1] * 0.5)
     for k in range(sides): bm.faces.new((rings[-1][k], rings[-1][(k + 1) % sides], tip)).material_index = 0
     bm.faces.new(list(reversed(rings[0])))
@@ -99,7 +122,7 @@ for i in range(12):
     stem.append(p.copy()); sr.append(TH * (1.3 - 0.55 * i / 11))
     d = (d + Vector((0.25 * noise.noise(Vector((i * 0.7, 1, 2))) - 0.05, 0.15 * noise.noise(Vector((i * 0.7, 5, 2))), 0.08))).normalized()
     p += d * 0.012
-parts.append(tube("stem", stem, sr, 9))
+parts.append(tube("stem", stem, sr, 20))
 root = link(bpy.data.objects.new("Sap", None))
 for o in parts: o.parent = root
 

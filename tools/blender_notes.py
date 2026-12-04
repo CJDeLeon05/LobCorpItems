@@ -1,4 +1,4 @@
-"""T-09-?? Notes from a Crazed Researcher: a spiral-bound notepad of scrawled pages, its top sheet's corner folded over
+"""T-09-?? Notes from a Crazed Researcher: a spiral-bound notepad of scrawled pages, its top sheet's bottom corner curling up
 (grey on its back), as in the game's sprite (docs/ref/notes_*.png). The page is docs/ref/notes_page.png (prep_notes.py).
 
 blender -b --factory-startup -P blender_notes.py
@@ -67,15 +67,15 @@ def block():
     return obj("block", bm, [M["edges"], M["board"], M["edge_line"]])
 
 # ---------------------------------------------------------------- the top sheet: its writing, its top-right corner folded over
-FOLD_A = Vector((-PW / 2 + 0.035, PL / 2 - HOLE * 0.4, 0))   # the fold runs from here (on the top edge, under the holes)
-FOLD_B = Vector((PW / 2, PL / 2 - 0.12, 0))                  # to here (on the right edge)
+FOLD_A = Vector((-PW / 2 + 0.035, -PL / 2, 0))               # the fold runs from here (on the bottom edge)
+FOLD_B = Vector((PW / 2, -PL / 2 + 0.12, 0))                 # to here (on the right edge): the bottom corner curls up
 TURN_AT_FOLD, TURN_LOSS = 125.0, 70.0                        # the flap's angle at the fold, and how much it leans back out by its tip
 def sheet():
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap")
     nx, ny = 32, 42
     fold_d = (FOLD_B - FOLD_A).normalized()
     fold_n = Vector((fold_d.y, -fold_d.x, 0))            # points away from the corner... make it point to the corner
-    if fold_n.dot(Vector((PW / 2, PL / 2, 0)) - FOLD_A) < 0: fold_n = -fold_n
+    if fold_n.dot(Vector((PW / 2, -PL / 2, 0)) - FOLD_A) < 0: fold_n = -fold_n
     z = T + 0.0003
     grid = {}
     for j in range(ny + 1):
@@ -126,7 +126,7 @@ def under_corner():
     bm = bmesh.new(); uv = bm.loops.layers.uv.new("UVMap")
     fold_d = (FOLD_B - FOLD_A).normalized()
     c = Vector((PW / 2, PL / 2 - HOLE * 0.4, 0))
-    pts = [FOLD_A, Vector((PW / 2, FOLD_A.y, 0)), FOLD_B]
+    pts = [FOLD_A, Vector((PW / 2, -PL / 2, 0)), FOLD_B]
     vs = [bm.verts.new((p.x, p.y, T + 0.0001)) for p in pts]
     f = bm.faces.new(vs)
     for l, p in zip(f.loops, pts): l[uv].uv = ((p.x + PW / 2) / PW, (p.y + PL / 2) / (PL - HOLE * 0.4))
