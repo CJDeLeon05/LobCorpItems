@@ -322,6 +322,7 @@ namespace LobCorpItems
                     enteredAt = Time.time;
                     Assets.Play(Assets.LoadSound(Open), transform, 1f, 15f);
                     Room.Arrive();
+                    StartCoroutine(Face(Quaternion.identity));                   // into the room
                     Tell.Local("The safest place on Earth.", 4f);
                 }
                 else Assets.Play(Assets.LoadSound(Open), transform, 0.8f, 15f);
@@ -329,8 +330,29 @@ namespace LobCorpItems
             else
             {
                 inside.Remove(id);
+                if (mine) StartCoroutine(Face(anchorRot));                       // your back to the door
                 Assets.Play(Assets.LoadSound(Close), transform, mine ? 1f : 0.8f, 15f);
             }
+        }
+
+        /// <summary>Turn our own view (the camera's aim, which the body follows) to face this way, and again once the
+        /// move has landed.</summary>
+        System.Collections.IEnumerator Face(Quaternion facing)
+        {
+            var flat = Quaternion.Euler(0f, facing.eulerAngles.y, 0f);
+            for (int i = 0; i < 3; i++)
+            {
+                if (CameraAim.Instance) CameraAim.Instance.SetPlayerAim(flat, true);
+                yield return new WaitForSeconds(0.15f);
+            }
+        }
+
+        [PunRPC]
+        public void LockerRPC(int which, bool open)
+        {
+            if (which < 0 || which >= Swing.All.Count || !Swing.All[which]) return;
+            Swing.All[which].Set(open);
+            Assets.Play(Assets.LoadSound(open ? Open : Close), Swing.All[which].transform, 0.35f, 8f);
         }
 
         [PunRPC]
@@ -366,6 +388,25 @@ namespace LobCorpItems
             {
                 Room.Put(Arrival, Quaternion.identity);
                 enteredAt = Time.time;
+            }
+
+            // a locker door: look at it and [E]
+            var lc = CameraT;
+            if (lc && Physics.Raycast(lc.position, lc.forward, out var lh, 2.2f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                int which = Swing.All.FindIndex(sw => sw && System.Array.IndexOf(sw.Parts, lh.collider) >= 0);
+                if (which >= 0)
+                {
+                    bool open = Swing.All[which].Open;
+                    if (ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Prompt(open ? "Close" : "Open"));
+                    if (SemiFunc.InputDown(InputKey.Interact) && Time.time - lastAsk > 0.4f)
+                    {
+                        lastAsk = Time.time;
+                        if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(LockerRPC), RpcTarget.All, which, !open);
+                        else LockerRPC(which, !open);
+                    }
+                    return;
+                }
             }
 
             // the exit: look at it and [E]

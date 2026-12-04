@@ -96,8 +96,8 @@ namespace LobCorpItems
             (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'L', -2.4f),
             (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'L', 0.9f),
             (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'R', -2.4f),
-            (new[] { "Gym Locker", "Cabinet" }, 'B', -3.2f),
-            (new[] { "Gym Locker", "Cabinet" }, 'B', 3.2f),
+            (new[] { "Gym Locker", "Cabinet" }, 'B', -9f),          // tucked into the corners, clear of the windows
+            (new[] { "Gym Locker", "Cabinet" }, 'B', 9f),
             (new[] { "Barrel Big", "Barrel" }, 'F', 3.4f),
             (new[] { "Wooden Pallet Boxes", "Wooden Pallet" }, 'F', -3.2f),
             (new[] { "Bed", "Manor Bed New 1" }, 'R', 2.3f),
@@ -161,7 +161,13 @@ namespace LobCorpItems
                 GameObject src = null;
                 foreach (var n in names) if (found.TryGetValue(n, out src) && src) break; else src = null;
                 if (!src) continue;
-                try { Place(Strip(Object.Instantiate(src, holder.transform)), room, wall, along); }
+                try
+                {
+                    var g = Object.Instantiate(src, holder.transform);
+                    var hinges = Hinges(g);                      // read before they're stripped: a locker's door still opens
+                    Place(Strip(g), room, wall, along);
+                    foreach (var h in hinges) Swing.Make(h.door, g.transform.TransformPoint(h.pivot), g.transform.TransformDirection(h.axis), h.angle);
+                }
                 catch (System.Exception e) { Plugin.Log.LogWarning($"Shelter: couldn't place {src.name}: {e.Message}"); }
             }
             Object.Destroy(holder);
@@ -187,6 +193,21 @@ namespace LobCorpItems
             return g;
         }
 
+        /// <summary>Its doors: where each one's hinge is and which way and how far it swings (in its own space).</summary>
+        static List<(Transform door, Vector3 pivot, Vector3 axis, float angle)> Hinges(GameObject g)
+        {
+            var list = new List<(Transform, Vector3, Vector3, float)>();
+            foreach (var j in g.GetComponentsInChildren<HingeJoint>(true))
+            {
+                if (!j || !j.GetComponentInChildren<MeshRenderer>(true)) continue;
+                float a = j.useLimits ? (Mathf.Abs(j.limits.max) >= Mathf.Abs(j.limits.min) ? j.limits.max : j.limits.min) : 100f;
+                if (Mathf.Abs(a) < 20f) a = 100f * Mathf.Sign(a == 0f ? 1f : a);
+                list.Add((j.transform, g.transform.InverseTransformPoint(j.transform.TransformPoint(j.anchor)),
+                          g.transform.InverseTransformDirection(j.transform.TransformDirection(j.axis)), a));
+            }
+            return list;
+        }
+
         static void Place(GameObject g, Transform room, char wall, float along)
         {
             var t = g.transform;
@@ -206,8 +227,8 @@ namespace LobCorpItems
             {
                 case 'L': want = new Vector3(-HalfW + b.extents.x + 0.03f, 0f, along); break;
                 case 'R': want = new Vector3(HalfW - b.extents.x - 0.03f, 0f, along); break;
-                case 'F': want = new Vector3(along, 0f, HalfD - b.extents.z - 0.03f); break;
-                default: want = new Vector3(along, 0f, -HalfD + b.extents.z + 0.03f); break;
+                case 'F': want = new Vector3(Mathf.Clamp(along, -HalfW + b.extents.x + 0.03f, HalfW - b.extents.x - 0.03f), 0f, HalfD - b.extents.z - 0.03f); break;
+                default: want = new Vector3(Mathf.Clamp(along, -HalfW + b.extents.x + 0.03f, HalfW - b.extents.x - 0.03f), 0f, -HalfD + b.extents.z + 0.03f); break;
             }
             t.localPosition += new Vector3(want.x - b.center.x, -b.min.y + 0.002f, want.z - b.center.z);
         }
@@ -274,5 +295,38 @@ namespace LobCorpItems
             t.SetPixels32(px); t.Apply(true);
             return greyTex[src] = t;
         }
+    }
+
+    /// <summary>A locker door that swings on its hinge: look at it and [E]. Everyone in the shelter sees it.</summary>
+    internal class Swing : MonoBehaviour
+    {
+        internal static readonly List<Swing> All = new List<Swing>();
+        Vector3 axis; float angle, now, want; Quaternion shut;
+        internal Collider[] Parts;
+        internal bool Open => want != 0f;
+
+        internal static void Make(Transform door, Vector3 pivotWorld, Vector3 axisWorld, float angle)
+        {
+            if (!door) return;
+            var pivot = new GameObject("Hinge").transform;
+            pivot.SetParent(door.parent, false);
+            pivot.position = pivotWorld; pivot.rotation = door.parent ? door.parent.rotation : Quaternion.identity;
+            door.SetParent(pivot, true);
+            var s = pivot.gameObject.AddComponent<Swing>();
+            s.axis = pivot.InverseTransformDirection(axisWorld).normalized; s.angle = angle; s.shut = pivot.localRotation;
+            s.Parts = door.GetComponentsInChildren<Collider>(true);
+            All.RemoveAll(x => !x);
+            All.Add(s);
+        }
+
+        internal void Set(bool open) => want = open ? angle : 0f;
+
+        void Update()
+        {
+            now = Mathf.MoveTowards(now, want, 260f * Time.deltaTime);
+            transform.localRotation = shut * Quaternion.AngleAxis(now, axis);
+        }
+
+        void OnDestroy() => All.Remove(this);
     }
 }
