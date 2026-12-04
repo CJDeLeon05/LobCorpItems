@@ -243,9 +243,18 @@ namespace LobCorpItems
         void Breach()
         {
             if (let_out >= Plugin.ShelterMaxMonsters.Value || !EnemyDirector.instance) return;
-            var kinds = new List<EnemySetup>();
+            // single monsters only (no packs of gnomes), each kind once, a handful of them, picked at random
+            var kinds = new List<EnemySetup>(); var names = new HashSet<string>();
             foreach (var list in new[] { EnemyDirector.instance.enemiesDifficulty2, EnemyDirector.instance.enemiesDifficulty3 })
-                if (list != null) foreach (var e in list) if (e && !kinds.Contains(e)) kinds.Add(e);
+                if (list != null)
+                    foreach (var e in list)
+                    {
+                        if (!e || e.spawnObjects == null || e.spawnObjects.Count != 1 || e.spawnObjects[0] == null) continue;
+                        if (names.Add(e.spawnObjects[0].PrefabName ?? e.name)) kinds.Add(e);
+                    }
+            for (int i = kinds.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); (kinds[i], kinds[j]) = (kinds[j], kinds[i]); }
+            int room = Mathf.Min(Plugin.ShelterPerBreach.Value, Plugin.ShelterMaxMonsters.Value - let_out);
+            if (kinds.Count > room) kinds.RemoveRange(room, kinds.Count - room);
             StartCoroutine(LetOut(kinds));
             if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(BreachRPC), RpcTarget.All);
             else BreachRPC();
@@ -275,6 +284,7 @@ namespace LobCorpItems
                 {
                     var made = REPOLib.Modules.Enemies.SpawnEnemy(setup, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f), false);
                     let_out += made != null && made.Count > 0 ? made.Count : 1;
+                    if (made != null && made.Count > 1) Plugin.Log.LogInfo($"Shelter: {setup.name} came out as {made.Count}.");
                 }
                 catch (System.Exception e) { Plugin.Log.LogWarning($"Shelter: {setup.name} would not come out: {e.Message}"); let_out++; }
                 yield return new WaitForSeconds(0.4f);
