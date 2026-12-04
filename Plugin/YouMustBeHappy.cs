@@ -21,10 +21,11 @@ namespace LobCorpItems
         const string Mesh = "happy", Yes = "happy_yes", No = "happy_no";
         const string StartSound = "happy_start", ChangeSound = "happy_change", YesSound = "happy_yes", NoSound = "happy_no", BurstSound = "happy_burst";
 
-        // the booth's floor, inside the rods (its own space), and the screen's glass on its box (tools/blender_happy.py)
-        const float Inside = 0.4f, FloorTop = 0.13f, RoofBottom = 1.84f;
-        static readonly Vector3 ScreenAt = new Vector3(0f, 2.181f, -0.516f);
-        const float ScreenW = 0.496f, ScreenH = 0.30f;
+        // the booth's floor, inside the rods (its own space), and the window in the frame on its dome, leaning back
+        // with the dome (tools/blender_happy.py prints these)
+        const float Inside = 0.4f, FloorTop = 0.16f, RoofBottom = 1.84f;
+        static readonly Vector3 ScreenAt = new Vector3(-0.008f, 2.042f, -0.596f);
+        const float ScreenW = 0.327f, ScreenH = 0.173f, ScreenTilt = 18f;
         const float MaxSeconds = 30f;           // Lob Corp counts no more than this
 
         internal static void BuildAndRegister()
@@ -45,6 +46,7 @@ namespace LobCorpItems
             var screen = new GameObject("Screen") { layer = go.layer };
             screen.transform.SetParent(model.transform, false);
             screen.transform.localPosition = ScreenAt;
+            screen.transform.localRotation = Quaternion.Euler(ScreenTilt, 0f, 0f);
             screen.AddComponent<MeshFilter>().sharedMesh = quad;
             var r = screen.AddComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -56,10 +58,10 @@ namespace LobCorpItems
             l.type = LightType.Point; l.color = new Color(1f, 0.15f, 0.12f); l.range = 2.5f; l.intensity = 1.5f; l.shadows = LightShadows.None;
             l.enabled = false;
 
-            // only its floor, roof and box are solid: the space between the rods is for standing in
-            Loot.FitBox(box, new Bounds(new Vector3(0f, 0.06f, 0f), new Vector3(1.1f, 0.12f, 1.1f)));          // the floor
-            Loot.AddBox(box, new Bounds(new Vector3(0f, 1.92f, 0f), new Vector3(1.1f, 0.15f, 1.1f)));          // the roof
-            Loot.AddBox(box, new Bounds(new Vector3(0f, 2.2f, -0.36f), new Vector3(0.66f, 0.41f, 0.3f)));      // the screen's box
+            // only the box it stands on, its dome and the column are solid: the space between the rods is for standing in
+            Loot.FitBox(box, new Bounds(new Vector3(0f, FloorTop / 2f, 0f), new Vector3(1.25f, FloorTop, 1.1f)));  // the box
+            Loot.AddBox(box, new Bounds(new Vector3(0f, 2.07f, 0f), new Vector3(1.2f, 0.46f, 1.2f)));              // the dome
+            Loot.AddBox(box, new Bounds(new Vector3(0f, 2.48f, 0f), new Vector3(0.3f, 0.36f, 0.3f)));              // its column
             Loot.SetValue(go, ValuableVolume.Type.VeryTall, Plugin.HappyValueMin.Value, Plugin.HappyValueMax.Value, DisplayName);
             go.AddComponent<YouMustBeHappy>();
             Loot.Register(go, Plugin.HappySpawns.Value);

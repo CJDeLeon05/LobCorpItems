@@ -30,7 +30,7 @@ ITEMS = {
     "sap":      ("sap.blend", ["Sap"], 0.6, True, "80", {}),
     "maiden":   ("mesh", [("maiden_left", "maiden_albedo"), ("maiden_right", "maiden_albedo")], 1.8, False, "85", {"turn": 180}),   # its game size
     "mirror":   ("mesh", [("mirror", "mirror_albedo")], 1.69, False, "81", {"turn": 180}),
-    "happy":    ("happy", None, 2.4, False, "94", {"turn": 180}),
+    "happy":    ("happy", None, 2.66, False, "94", {"turn": 180}),
 }
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["heart"]
@@ -255,23 +255,23 @@ def clock_parts():
 def happy_parts():
     """You Must Be Happy as the game builds it (Plugin/YouMustBeHappy.cs): its screen saying YES, and its blue glow"""
     objs = [read_mesh("happy", "happy_albedo")]
-    w, h = 0.496 / 2, 0.30 / 2
-    c = unity(0, 2.181, -0.516 - 0.004)                  # on the glass, a hair in front of it
+    w, h = 0.327 / 2, 0.173 / 2
+    c = unity(-0.008, 2.042, -0.596 - 0.002)             # in its window, a hair in front of the glass
     # unity() flips x, so the game's left edge (u = 0) lands at +x here
     me = bpy.data.meshes.new("screen"); me.from_pydata([(w, 0, -h), (-w, 0, -h), (-w, 0, h), (w, 0, h)], [], [(0, 1, 2, 3)])
     uv = me.uv_layers.new(name="UVMap")
     for li, q in zip(range(4), ((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[li].uv = q
     m = bpy.data.materials.new("happy yes"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
     tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(os.path.join(ASSETS, "happy_yes.png"))
-    em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Strength"].default_value = 1.6
+    em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Strength"].default_value = 0.8
     tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mix = nt.nodes.new("ShaderNodeMixShader"); out = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(tx.outputs["Color"], em.inputs["Color"]); nt.links.new(tx.outputs["Alpha"], mix.inputs[0])
     nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs[0])
     me.materials.append(m)
-    g = link(bpy.data.objects.new("screen", me)); g.location = c; objs.append(g)
+    g = link(bpy.data.objects.new("screen", me)); g.location = c; g.rotation_euler = (math.radians(18), 0, 0); objs.append(g)   # leaning back with the dome
     lg = link(bpy.data.objects.new("glow", bpy.data.lights.new("glow", "POINT")))
     lg.data.energy = 6; lg.data.color = (0.2, 0.45, 1.0); lg.data.shadow_soft_size = 0.05
-    lg.location = unity(0, 2.181, -0.516 - 0.35); objs.append(lg)
+    lg.location = unity(0, 2.042, -0.596 - 0.35); objs.append(lg)
     return objs
 
 def load_item(src, roots):
