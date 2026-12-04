@@ -70,7 +70,7 @@ namespace LobCorpItems
             main.startSize = 2.6f * Size;                       // full size; the curve below grows it from nothing
             main.startRotation = 0f;
             main.maxParticles = 4;
-            main.startColor = new Color(1f, 0.99f, 0.58f, 0.38f);
+            main.startColor = new Color(1f, 0.99f, 0.58f, 0.27f);   // 30% fainter than the game's 0.38: easier to see through
             main.simulationSpace = ParticleSystemSimulationSpace.Local;
             main.playOnAwake = true;
 

@@ -1,4 +1,5 @@
 - **0.12.3**
+    - One Sin's halo is 30% fainter, easier to see through.
     - Backward Clock: as in Lob Corp, each tube it lights catches a digit of the time then (HH:MM, the host's clock); winding back, that time runs backwards.
     - Backward Clock: four cranks light its four tubes; it winds back on the fifth (was the fourth).
     - Backward Clock: its tubes are see-through glass, with their numbers glowing inside (they were hidden in solid tubes).
