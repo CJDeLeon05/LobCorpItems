@@ -24,7 +24,7 @@ namespace LobCorpItems
         const string BeatSound = "heart_beat", PageSound = "notes_page", DeathSound = "bracelet_death";
         static readonly Color CoreGlow = new Color(1f, 0.16f, 0.14f);
 
-        internal Kind kind;
+        [SerializeField] internal Kind kind;     // serialized: each spawned copy must know if it is the heart or the notes
 
         // ------------------------------------------------------------------ building
 

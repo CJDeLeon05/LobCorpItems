@@ -1,5 +1,6 @@
 - **0.12.1**
     - Every item shows its name while you hold it, before what [E] does.
+    - The Notes from a Crazed Researcher work as themselves: every copy in a level acted as a Heart (no model, a strength boost instead of stamina).
     - The Heart of Aspiration and the Notes no longer show an [E] they don't use.
     - The Heart of Aspiration and the Notes are shelved with the tools in the shop, not with the health packs (the Sap and the Bracelet, which heal, stay there).
     - The heart beats much more quietly.
