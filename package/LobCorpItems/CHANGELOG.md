@@ -1,3 +1,7 @@
+- **0.9.0**
+    - Test build: Luminous Bracelet.
+    - Shelter: its door no longer turns up on furniture and is industrial grey; Company P's logo shows on the door and the chests; the lockers stand by the shelves and their doors swing when grabbed, as the game's own do; the pallet of boxes fits between the chests; the pillars are clear of the bed.
+    - Shelter: monsters no longer get stuck leaving and coming back while players are inside.
 - **0.8.0**
     - Test build: Shelter from the 27th of March.
     - Its concrete has real texture (panel seams, tie holes, streaks, cracks), matte, not shiny; and more blood, of every size.

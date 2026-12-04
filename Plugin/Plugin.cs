@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.8.0";   // keep in sync with manifest.json
+        public const string Version = "0.9.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -41,6 +41,10 @@ namespace LobCorpItems
         internal static ConfigEntry<bool> IdolSpawns;
         internal static ConfigEntry<int> IdolValueMin, IdolValueMax;
         internal static ConfigEntry<float> IdolPrayDamage, IdolHealPerSecond, IdolVolume;
+        // ---- O-09-95 Luminous Bracelet -----------------------------------------------------------------
+        internal static ConfigEntry<float> BraceletChance, BraceletHealAmount, BraceletHealSeconds, BraceletGraceSeconds, BraceletGreedSeconds, BraceletVolume;
+        internal static ConfigEntry<int> BraceletBonus;
+
         // ---- T-09-82 Shelter from the 27th of March ------------------------------------------------------
         internal static ConfigEntry<float> ShelterChance, ShelterSafeSeconds, ShelterHealPerSecond;
         internal static ConfigEntry<int> ShelterMaxMonsters, ShelterPerBreach;
@@ -124,6 +128,15 @@ namespace LobCorpItems
             ShelterPerBreach = Config.Bind(h, "MonstersPerBreach", 6, "How many it lets loose each breach: different tier 2 and tier 3 monsters, one of each, picked at random.");
             ShelterHealPerSecond = Config.Bind(h, "HealPerSecond", 1f, "Health that slowly comes back each second inside.");
 
+            const string lb = "Luminous Bracelet";
+            BraceletChance = Config.Bind(lb, "ChancePerLevel", 0.3f, new ConfigDescription("Chance it turns up in a level (it isn't loot: it takes no valuable's place and is worth nothing).", new AcceptableValueRange<float>(0f, 1f)));
+            BraceletBonus = Config.Bind(lb, "MaxHealthBonus", 15, "Extra max health while it's worn (Lob Corp: Fortitude +15).");
+            BraceletHealAmount = Config.Bind(lb, "HealAmount", 2.4f, "Health it gives back each time, while the wearer is hurt (Lob Corp: 2.4).");
+            BraceletHealSeconds = Config.Bind(lb, "HealSeconds", 3f, "Seconds between heals (Lob Corp: 3).");
+            BraceletGraceSeconds = Config.Bind(lb, "GraceSeconds", 15f, "Seconds after putting it on before full health starts to count against the wearer (Lob Corp: 15).");
+            BraceletGreedSeconds = Config.Bind(lb, "GreedSeconds", 60f, "Seconds at full health, without a break, before it kills the wearer (Lob Corp: 60).");
+            BraceletVolume = Config.Bind(lb, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -133,6 +146,7 @@ namespace LobCorpItems
             Try("Flesh Idol", FleshIdol.BuildAndRegister);
             Try("Backward Clock", BackwardClock.BuildAndRegister);
             Try("Shelter from the 27th of March", Shelter.BuildAndRegister);
+            Try("Luminous Bracelet", LuminousBracelet.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

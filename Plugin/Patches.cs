@@ -24,6 +24,8 @@ namespace LobCorpItems
         {
             try { DontTouchMe.LevelReady(); }
             catch (System.Exception e) { Plugin.Log.LogError("Don't Touch Me: " + e); }
+            try { LuminousBracelet.LevelReady(); }
+            catch (System.Exception e) { Plugin.Log.LogError(e); }
             try { Shelter.LevelReady(); }
             catch (System.Exception e) { Plugin.Log.LogError("Shelter: " + e); }
         }
