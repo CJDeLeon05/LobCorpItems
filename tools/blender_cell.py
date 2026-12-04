@@ -28,6 +28,9 @@ ITEMS = {
     "heart":    ("heart.blend", ["Heart", "HeartClump", "HeartCore"], 0.58, True, "77", {}),
     "notes":    ("notes.blend", ["Notes"], 0.68, True, "21", {"stand": True}),
     "sap":      ("sap.blend", ["Sap"], 0.6, True, "80", {}),
+    "maiden":   ("mesh", [("maiden_left", "maiden_albedo"), ("maiden_right", "maiden_albedo")], 1.8, False, "85", {}),   # its game size
+    "mirror":   ("mesh", [("mirror", "mirror_albedo")], 1.69, False, "81", {}),
+    "happy":    ("mesh", [("happy", "happy_albedo")], 2.4, False, "94", {}),
 }
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["heart"]
