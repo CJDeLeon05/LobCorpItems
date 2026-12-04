@@ -7,7 +7,7 @@ namespace LobCorpItems
     /// <summary>
     /// "We Can Change Anything": a semibot-shaped iron maiden, a little taller than a player. Loot. Hold it and press
     /// [E] and it takes you: its doors swing open, you're inside, they shut. You can't get out. Its screws turn faster
-    /// and faster, each turn hurting more (the game's own: every 2 - 0.1n s, n²/30 damage), and each turn it's worth 1%
+    /// and faster, each turn hurting the same (every 2 - 0.1n s; the hurt doesn't grow, the turns just come faster), and each turn it's worth 1%
     /// more. When you die it opens and spits your head out, and its inside is red from then on.
     /// The host counts the turns and the money; the one inside takes the hurt in their own game, so their own health
     /// and death work as usual.
@@ -192,7 +192,7 @@ namespace LobCorpItems
             Assets.Play(Assets.LoadSound(TickSound), transform, Plugin.MaidenVolume.Value, 15f);
             if (inside && inside.isLocal && !inside.deadSet && inside.playerHealth)
             {
-                int dmg = Mathf.Max(1, Mathf.RoundToInt(n * n / 30f * Plugin.MaidenDamageScale.Value));
+                int dmg = Mathf.Max(1, Plugin.MaidenDamage.Value);     // the same every turn; only the turns quicken
                 inside.playerHealth.Hurt(dmg, false);
             }
         }

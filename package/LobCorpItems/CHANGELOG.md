@@ -1,6 +1,7 @@
 - **0.12.2**
     - New mod description.
 - **0.12.1**
+    - We Can Change Anything: every turn of its screws hurts the same (5, DamagePerTurn); they just come faster.
     - Every item shows its name while you hold it, before what [E] does.
     - The Notes from a Crazed Researcher work as themselves: every copy in a level acted as a Heart (no model, a strength boost instead of stamina).
     - The Heart of Aspiration and the Notes no longer show an [E] they don't use.

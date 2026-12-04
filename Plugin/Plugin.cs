@@ -19,7 +19,7 @@ namespace LobCorpItems
         internal static ConfigEntry<int> OneSinValueMin, OneSinValueMax;
         internal static ConfigEntry<float> OneSinHover;
         internal static ConfigEntry<float> OneSinRange, OneSinKneelSeconds;
-        internal static ConfigEntry<int> OneSinHeal;
+        internal static ConfigEntry<int> OneSinHeal, MaidenDamage;
         internal static ConfigEntry<float> OneSinHymnVolume;
 
         // ---- O-04-08 The Red Shoes ----------------------------------------------------------------
@@ -62,7 +62,7 @@ namespace LobCorpItems
         // ---- We Can Change Anything ------------------------------------------------------------------------
         internal static ConfigEntry<bool> MaidenSpawns;
         internal static ConfigEntry<int> MaidenValueMin, MaidenValueMax;
-        internal static ConfigEntry<float> MaidenValuePerTick, MaidenDamageScale, MaidenVolume;
+        internal static ConfigEntry<float> MaidenValuePerTick, MaidenVolume;
 
         // ---- O-09-81 Mirror of Adjustment ------------------------------------------------------------------
         internal static ConfigEntry<bool> MirrorSpawns;
@@ -179,7 +179,7 @@ namespace LobCorpItems
             MaidenValueMin = Config.Bind(wc, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
             MaidenValueMax = Config.Bind(wc, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
             MaidenValuePerTick = Config.Bind(wc, "ValuePerTurnPercent", 1f, "How much more it's worth, in percent, each time its screws turn on someone inside.");
-            MaidenDamageScale = Config.Bind(wc, "DamageScale", 1f, "Each turn does (turns squared / 30) damage, times this (Lob Corp's own). At 1, a player with 100 health lasts about 21 turns, some 20 seconds.");
+            MaidenDamage = Config.Bind(wc, "DamagePerTurn", 5, new ConfigDescription("Damage each turn of its screws does; the same every turn, the turns just come faster. At 5, a player with 100 health lasts 20 turns, about 19 seconds.", new AcceptableValueRange<int>(1, 100)));
             MaidenVolume = Config.Bind(wc, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
             const string ma = "Mirror of Adjustment";
