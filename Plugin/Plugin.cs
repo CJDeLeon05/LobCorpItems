@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.11.1";   // keep in sync with manifest.json
+        public const string Version = "0.12.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -58,6 +58,11 @@ namespace LobCorpItems
         internal static ConfigEntry<int> ClockValueMin, ClockValueMax;
         internal static ConfigEntry<float> ClockChargeSeconds, ClockVolume;
         internal static ConfigEntry<float> TheresiaRange, TheresiaHealSeconds, TheresiaHealPerSecond, TheresiaDrainPerSecond, TheresiaSpin, TheresiaDrainSpin, TheresiaVolume, TheresiaDancerBrightness;
+
+        // ---- We Can Change Anything ------------------------------------------------------------------------
+        internal static ConfigEntry<bool> MaidenSpawns;
+        internal static ConfigEntry<int> MaidenValueMin, MaidenValueMax;
+        internal static ConfigEntry<float> MaidenValuePerTick, MaidenDamageScale, MaidenVolume;
 
         private void Awake()
         {
@@ -159,6 +164,14 @@ namespace LobCorpItems
             SapBurstDamage = Config.Bind(gs, "BurstDamage", 40, "Damage the burst does to other players near.");
             SapVolume = Config.Bind(gs, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
+            const string wc = "We Can Change Anything";
+            MaidenSpawns = Config.Bind(wc, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
+            MaidenValueMin = Config.Bind(wc, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
+            MaidenValueMax = Config.Bind(wc, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
+            MaidenValuePerTick = Config.Bind(wc, "ValuePerTurnPercent", 1f, "How much more it's worth, in percent, each time its screws turn on someone inside.");
+            MaidenDamageScale = Config.Bind(wc, "DamageScale", 1f, "Each turn does (turns squared / 30) damage, times this (Lob Corp's own). At 1, a player with 100 health lasts about 21 turns, some 20 seconds.");
+            MaidenVolume = Config.Bind(wc, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -170,6 +183,7 @@ namespace LobCorpItems
             Try("Luminous Bracelet", LuminousBracelet.BuildAndRegister);
             Try("The Heart of Aspiration and the Crazed Researcher's Notes", Aspiration.BuildAndRegister);
             Try("Giant Tree Sap", GiantTreeSap.BuildAndRegister);
+            Try("We Can Change Anything", WeCanChangeAnything.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

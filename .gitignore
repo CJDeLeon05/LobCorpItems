@@ -5,3 +5,4 @@ Plugin/obj/
 package/LobCorpItems/plugins/*.dll
 dist/
 docs/preview/*.blend1
+tools/__pycache__/
