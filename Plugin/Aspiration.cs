@@ -58,6 +58,8 @@ namespace LobCorpItems
             }
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { if (!baseMat && r is MeshRenderer) baseMat = r.sharedMaterial; r.enabled = false; }
             foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
+            var toggle = go.GetComponent<ItemToggle>();       // nothing to use: no [E] on its name
+            if (toggle) Object.DestroyImmediate(toggle);
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true)) { var main = ps.main; main.playOnAwake = false; }
 
             var model = new GameObject(display + " Model") { layer = go.layer };

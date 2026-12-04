@@ -16,25 +16,6 @@ namespace LobCorpItems
             return now == null || message == now;
         }
 
-        /// <summary>Any item: a slot key pressed while holding something. If it doesn't go in, the log says why.</summary>
-        [HarmonyPatch(typeof(InventorySpot), "HandleInput")]
-        [HarmonyPrefix]
-        static void WhyNoEquip(InventorySpot __instance)
-        {
-            try
-            {
-                var g = PhysGrabber.instance;
-                var held = g && g.grabbed ? g.grabbedPhysGrabObject : null;
-                var eq = held ? held.GetComponent<ItemEquippable>() : null;
-                float wait = Time.time - __instance.lastEquipTime;
-                Plugin.Log.LogInfo($"Inventory slot {__instance.inventorySpotIndex + 1}: holding {(held ? held.name : "nothing")}, "
-                    + $"slot {__instance.currentState}, input locked {PlayerController.instance.InputDisableTimer:0.00} s, "
-                    + $"since last {wait:0.00} s (cooldown {__instance.equipCooldown}), "
-                    + (held ? (eq ? $"item {eq.currentState}" : "item has no ItemEquippable") : ""));
-            }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Inventory log: " + e.Message); }
-        }
-
         /// <summary>A level is ready: Don't Touch Me may turn up.</summary>
         [HarmonyPatch(typeof(LevelGenerator), "GenerateDoneApply")]
         [HarmonyPostfix]
