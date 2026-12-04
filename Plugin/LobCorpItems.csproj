@@ -26,6 +26,7 @@
     <Reference Include="$(GameManaged)\Assembly-CSharp.dll" Private="false" Publicize="true" />
     <Reference Include="$(GameManaged)\UnityEngine.dll" Private="false" />
     <Reference Include="$(GameManaged)\UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="$(GameManaged)\UnityEngine.ScreenCaptureModule.dll" Private="false" />
     <Reference Include="$(GameManaged)\UnityEngine.PhysicsModule.dll" Private="false" />
     <Reference Include="$(GameManaged)\UnityEngine.AudioModule.dll" Private="false" />
     <Reference Include="$(GameManaged)\UnityEngine.ParticleSystemModule.dll" Private="false" />

@@ -307,23 +307,45 @@ namespace LobCorpItems
                 if (crack && crack.enabled && (!SemiFunc.RunIsLevel() || LevelName != crackLevel)) crack.enabled = false;
             }
 
-            /// <summary>Everything stops; the picture tears and stutters; then the end.</summary>
+            /// <summary>Everything stops: the picture freezes where it is, tears and stutters; then the end.</summary>
             internal static IEnumerator Crash()
             {
                 var o = Instance;
-                Tell.Local("Oh, please, no.");
                 Assets.Play(Assets.LoadSound(CrashSound), CameraT, 1f, 5f);
-                float t0 = Time.time;
-                while (Time.time - t0 < 2.7f)
+                // the very picture on the screen, held: in strips, so it can tear
+                yield return new WaitForEndOfFrame();
+                var shot = ScreenCapture.CaptureScreenshotAsTexture();
+                const int Strips = 14;
+                var strips = new RawImage[Strips];
+                for (int i = 0; i < Strips; i++)
                 {
-                    if (PlayerController.instance) PlayerController.instance.InputDisable(0.3f);
-                    if (CameraGlitch.Instance && Random.value < 0.25f) CameraGlitch.Instance.PlayLong();
-                    Time.timeScale = Random.value < 0.3f ? 0.05f : 1f;          // the picture catches, again and again
-                    yield return new WaitForSecondsRealtime(0.06f);
+                    var g = new GameObject("Frozen " + i);
+                    g.transform.SetParent(o.transform, false);
+                    var img = strips[i] = g.AddComponent<RawImage>();
+                    img.texture = shot; img.raycastTarget = false;
+                    var rt = img.rectTransform;
+                    rt.anchorMin = new Vector2(0f, i / (float)Strips); rt.anchorMax = new Vector2(1f, (i + 1) / (float)Strips);
+                    rt.offsetMin = rt.offsetMax = Vector2.zero;
+                    img.uvRect = new Rect(0f, i / (float)Strips, 1f, 1f / Strips);
                 }
-                Time.timeScale = 1f;
+                if (o.crack) o.crack.transform.SetAsLastSibling();           // the crack stays over it
+                Time.timeScale = 0f;
+                if (PlayerController.instance) PlayerController.instance.InputDisable(10f);
+                float t0 = Time.realtimeSinceStartup;
+                while (Time.realtimeSinceStartup - t0 < 2.7f)
+                {
+                    // now and then the picture tears: bands slip sideways, and snap back
+                    bool tear = Random.value < 0.35f;
+                    for (int i = 0; i < Strips; i++)
+                    {
+                        float slip = tear && Random.value < 0.4f ? Random.Range(-0.08f, 0.08f) : 0f;
+                        strips[i].uvRect = new Rect(slip, i / (float)Strips, 1f, 1f / Strips);
+                    }
+                    yield return new WaitForSecondsRealtime(Random.Range(0.04f, 0.16f));
+                }
                 AudioListener.pause = true;                                       // and then, nothing
                 if (!o.crash) o.crash = o.Layer(CrashTex);
+                o.crash.transform.SetAsLastSibling();
                 o.crash.enabled = true;
                 yield return new WaitForSecondsRealtime(3.5f);
                 if (SemiFunc.IsMasterClientOrSingleplayer())
@@ -332,6 +354,9 @@ namespace LobCorpItems
                     Application.Quit();
                     yield break;
                 }
+                foreach (var st in strips) if (st) Object.Destroy(st.gameObject);
+                Object.Destroy(shot);
+                Time.timeScale = 1f;
                 // everyone else: the host is gone, the game takes them back to the menu
                 yield return new WaitForSecondsRealtime(4f);
                 AudioListener.pause = false;
