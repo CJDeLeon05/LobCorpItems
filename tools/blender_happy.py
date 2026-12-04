@@ -1,6 +1,6 @@
 """T-09-94 You Must Be Happy: the machine, a booth you stand in, shaped and painted from its own Lob Corp sprite
 (docs/ref/happy_body.png, docs/ref/happy_paint.png: tools/prep_happy_body.py). Top: a squat half-dome, flat
-underneath, hung from a short column with a flared collar and a rail each side; coil springs with ball tips stand out
+underneath, capped with a flared collar (its column up into the ceiling left off); coil springs with ball tips stand out
 round it, cables run from the collar down over it, and the screen's riveted frame juts from its front. Bottom: the low
 riveted box it stands on, with steps up at the front. Between them, a waisted ring of thin rods (the user's own
 design), open at the front to step in.
@@ -135,7 +135,7 @@ hz = fz0 + ((S_HOLE[2] + S_HOLE[3]) / 2 - S_FRAME[2]) / (S_FRAME[3] - S_FRAME[2]
 print("SCREEN centre (blender x,y,z)", round(hx, 4), round(face_y(hz) - 0.004, 4), round(hz, 4),
       "w", round((S_HOLE[1] - S_HOLE[0]) * SX, 4), "h", round((S_HOLE[3] - S_HOLE[2]) * SZ / math.cos(TILT), 4), "tilt", 18)
 
-# the collar and column above it, with a rail each side
+# the collar on top, capped (in Lob Corp a column goes on up from it into the ceiling: left off here)
 TOP_Z = prof[-1][1]
 def lathe(name, prof_, at, seg=32, mats=(paint, steel)):
     bm = bmesh.new(); rings = []
@@ -148,16 +148,6 @@ def lathe(name, prof_, at, seg=32, mats=(paint, steel)):
 C0 = TOP_Z - 0.03
 lathe("collar", [(0.15, C0), (0.15, C0 + 0.03), (0.11, C0 + 0.08), (0.085, C0 + 0.1)],
       lambda p, n: (p.x / SX, 535 + (p.z - C0) / 0.1 * 25))
-COL_W, COL0, COL1 = 0.15, C0 + 0.1, C0 + 0.36
-bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
-bmesh.ops.scale(bm, vec=(COL_W, COL_W, COL1 - COL0), verts=bm.verts); bmesh.ops.translate(bm, vec=(0, 0, (COL0 + COL1) / 2), verts=bm.verts)
-bm.normal_update()
-def column_at(p, n):
-    if abs(n.z) > 0.9: return (0, 600)
-    across = p.x if abs(n.y) > 0.5 else p.y
-    return (across / SX, 560 + (p.z - COL0) / (COL1 - COL0) * 70)
-painted(bm, None, column_at)
-finish("column", bm, [paint, dark])
 def tube(name, pts, r, m, seg=8):
     bm = bmesh.new(); rings = []
     for i, p in enumerate(pts):
@@ -172,13 +162,6 @@ def block(name, c, size, m):
     bm = bmesh.new(); bmesh.ops.create_cube(bm, size=1)
     bmesh.ops.scale(bm, vec=size, verts=bm.verts); bmesh.ops.translate(bm, vec=c, verts=bm.verts)
     return finish(name, bm, [m])
-for sgn in (-1, 1):
-    x = sgn * 0.19
-    tube("rail", [Vector((x, 0, C0 + 0.06)), Vector((x, 0, COL1 + 0.02))], 0.007, dark)
-    for z in (COL0 + 0.05, COL0 + 0.19):
-        block("rail_bracket", (sgn * 0.13, 0, z), (0.12, 0.016, 0.02), dark)
-        block("rail_clip", (x, 0, z), (0.02, 0.02, 0.035), steel)
-
 # cables from the collar down over the dome to its rim
 def on_dome(az, h, out=0.012):
     t = math.asin(max(0, min(1, h / H_DOME)))
@@ -247,7 +230,7 @@ for k in range(10):
 
 root = link(bpy.data.objects.new("Happy", None))
 for o in parts: o.parent = root
-print("TOP", round(COL1, 3))
+print("TOP", round(C0 + 0.1, 3))
 
 # ---------------------------------------------------------------- previews
 w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True; w.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.05, 0.055, 1)

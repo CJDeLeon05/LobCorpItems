@@ -58,10 +58,9 @@ namespace LobCorpItems
             l.type = LightType.Point; l.color = new Color(1f, 0.15f, 0.12f); l.range = 2.5f; l.intensity = 1.5f; l.shadows = LightShadows.None;
             l.enabled = false;
 
-            // only the box it stands on, its dome and the column are solid: the space between the rods is for standing in
+            // only the box it stands on and its dome are solid: the space between the rods is for standing in
             Loot.FitBox(box, new Bounds(new Vector3(0f, FloorTop / 2f, 0f), new Vector3(1.25f, FloorTop, 1.1f)));  // the box
             Loot.AddBox(box, new Bounds(new Vector3(0f, 2.07f, 0f), new Vector3(1.2f, 0.46f, 1.2f)));              // the dome
-            Loot.AddBox(box, new Bounds(new Vector3(0f, 2.48f, 0f), new Vector3(0.3f, 0.36f, 0.3f)));              // its column
             Loot.SetValue(go, ValuableVolume.Type.VeryTall, Plugin.HappyValueMin.Value, Plugin.HappyValueMax.Value, DisplayName);
             go.AddComponent<YouMustBeHappy>();
             Loot.Register(go, Plugin.HappySpawns.Value);

@@ -30,7 +30,7 @@ ITEMS = {
     "sap":      ("sap.blend", ["Sap"], 0.6, True, "80", {}),
     "maiden":   ("mesh", [("maiden_left", "maiden_albedo"), ("maiden_right", "maiden_albedo")], 1.8, False, "85", {"turn": 180}),   # its game size
     "mirror":   ("mesh", [("mirror", "mirror_albedo")], 1.69, False, "81", {"turn": 180}),
-    "happy":    ("happy", None, 2.66, False, "94", {"turn": 180}),
+    "happy":    ("happy", None, 2.38, False, "94", {"turn": 180}),
 }
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["heart"]
