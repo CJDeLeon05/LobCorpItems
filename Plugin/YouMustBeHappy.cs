@@ -30,7 +30,7 @@ namespace LobCorpItems
         internal static void BuildAndRegister()
         {
             var go = Loot.CloneValuable(Loot.Big, LootName, out var baseMat, out var box);
-            Loot.Mass(go, 5f);
+            Loot.Mass(go, 4f);
             var model = new GameObject("Happy Model") { layer = go.layer };
             model.transform.SetParent(go.transform, false);
             model.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(Mesh);
