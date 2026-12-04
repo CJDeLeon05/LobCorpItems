@@ -1,5 +1,9 @@
-- **0.12.3**
+- **0.12.4**
     - You Must Be Happy is reshaped from its Lob Corp sprite, and painted with it: a squat riveted dome, springs standing out round it and its screen in a frame on its front, over the low riveted box you stand on (steps up at the front). The ring of rods between them stays.
+    - Don't Touch Me never does the same thing twice in a row, and its cracks build up on your screen until the level ends.
+    - Don't Touch Me: in multiplayer, only the one who pressed it gets what's coming to them.
+    - Don't Touch Me still turns up when the level has no free loot spot left: it stands on the floor by a walkway instead.
+- **0.12.3**
     - You Must Be Happy: YES glows blue on its screen, as in Lob Corp (NO stays red), and so does its light.
     - One Sin's halo is 30% fainter, easier to see through.
     - Backward Clock: as in Lob Corp, each tube it lights catches a digit of the time then (HH:MM, the host's clock); winding back, that time runs backwards.

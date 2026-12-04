@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.12.3";   // keep in sync with manifest.json
+        public const string Version = "0.12.4";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
