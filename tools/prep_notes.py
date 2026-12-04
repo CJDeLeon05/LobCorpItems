@@ -1,6 +1,6 @@
 """Notes from a Crazed Researcher: the page, as in the game's sprite (docs/ref/notes_*.png): off-white paper with lines
 of cramped, scrawled handwriting that nobody can read, the hand getting worse further down. Writes docs/ref/notes_page.png
-(two pages side by side, the top sheet and the one under it, seen from the front, their top edges at the top), which blender_notes.py maps onto the top sheet.
+(three pages side by side, the top sheet, the one under it and the top sheet's back, seen from the front, their top edges at the top), which blender_notes.py maps onto the top sheet.
 """
 import os, math
 import numpy as np
@@ -55,8 +55,12 @@ def page(first_y, gap):
     img = img.filter(ImageFilter.GaussianBlur(0.6))
     return img
 
-pages = [page(120, 78), page(158, 64)]          # the top sheet, and the page under its curled corner
-img = Image.new("RGB", (2 * W, H)); img.paste(pages[0], (0, 0)); img.paste(pages[1], (W, 0))
+# the top sheet, the page under its curled corner, and the top sheet's back (seen on the curl: written on too, a little
+# darker, as the sprite's grey)
+pages = [page(120, 78), page(158, 64), page(136, 72)]
+pages[2] = Image.fromarray((np.asarray(pages[2]).astype(float) * 0.8).astype("uint8"))
+img = Image.new("RGB", (3 * W, H))
+for i, pg in enumerate(pages): img.paste(pg, (i * W, 0))
 os.makedirs(os.path.join(HERE, "..", "docs", "ref"), exist_ok=True)
 img.save(os.path.join(HERE, "..", "docs", "ref", "notes_page.png"))
 print("notes page", img.size)
