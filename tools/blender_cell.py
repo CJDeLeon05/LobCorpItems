@@ -19,15 +19,15 @@ os.makedirs(OUT, exist_ok=True)
 ITEMS = {
     "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75}),
     "redshoes": ("redshoes.blend", ["RedShoe"], 0.5, False, "08", {"pair": True}),
-    "theresia": ("theresia.blend", ["Theresia", "TheresiaDancer"], 1.05, True, "09", {}),
+    "theresia": ("theresia.blend", ["Theresia", "TheresiaDancer"], 0.8, True, "09", {}),
     "bald":     ("mesh", [("bald", "bald_bald")], 0.85, False, "11", {"lift": 0.55}),
     "dtm":      ("mesh", [("dtm", "dtm_albedo"), ("dtm_button", "dtm_albedo")], 0.95, False, "47", {}),
     "fleshidol": ("fleshidol.blend", ["FleshIdol", "FleshIdolFlesh"], 1.9, False, "79", {}),
     "clock":    ("backwardclock.blend", ["BackwardClock", "BackwardClockCrank", "BackwardClockTube"], 1.5, False, "04", {"turn": 180}),
-    "bracelet": ("bracelet.blend", ["Bracelet", "BraceletGem"], 0.6, True, "95", {"stand": True}),
-    "heart":    ("heart.blend", ["Heart", "HeartClump", "HeartCore"], 0.8, True, "77", {}),
-    "notes":    ("notes.blend", ["Notes"], 0.95, True, "21", {"stand": True}),
-    "sap":      ("sap.blend", ["Sap"], 0.85, True, "80", {}),
+    "bracelet": ("bracelet.blend", ["Bracelet", "BraceletGem"], 0.42, True, "95", {"stand": True}),
+    "heart":    ("heart.blend", ["Heart", "HeartClump", "HeartCore"], 0.58, True, "77", {}),
+    "notes":    ("notes.blend", ["Notes"], 0.68, True, "21", {"stand": True}),
+    "sap":      ("sap.blend", ["Sap"], 0.6, True, "80", {}),
 }
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["heart"]
