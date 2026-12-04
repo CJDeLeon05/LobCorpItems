@@ -60,6 +60,7 @@ namespace LobCorpItems
             item.itemNameLocalized = null;
             item.description = "The sap of a nameless, gigantic tree on the edge of the world. Drink it and your wounds close. The tree simply reaps what it sows.";
             item.itemType = SemiFunc.itemType.healthPack;
+            item.maxAmountInShop = 1;                         // one on the shelves at most
             var value = ScriptableObject.CreateInstance<Value>();
             value.name = "Value - " + DisplayName;
             value.valueMin = Plugin.SapPriceMin.Value / 4f;

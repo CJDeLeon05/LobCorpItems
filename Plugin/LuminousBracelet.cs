@@ -72,6 +72,7 @@ namespace LobCorpItems
             item.itemNameLocalized = null;
             item.description = "A bracelet that gives off a soft turquoise light. It heals every wound. It must only be worn by those in true need.";
             item.itemType = SemiFunc.itemType.healthPack;     // shelved with the health packs
+            item.maxAmountInShop = 1;                         // one on the shelves at most
             var value = ScriptableObject.CreateInstance<Value>();
             value.name = "Value - " + DisplayName;
             value.valueMin = Plugin.BraceletPriceMin.Value / 4f;   // the shop shows four times the stored value

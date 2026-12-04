@@ -1,4 +1,5 @@
 - **0.12.4**
+    - Giant Tree Sap and the Luminous Bracelet: at most one of each in the shop.
     - You Must Be Happy is reshaped from its Lob Corp sprite, and painted with it: a squat riveted dome, springs standing out round it and its screen in a frame on its front, over the low riveted box you stand on (steps up at the front). The ring of rods between them stays.
     - Don't Touch Me never does the same thing twice in a row, and its cracks build up on your screen until the level ends.
     - Don't Touch Me: in multiplayer, only the one who pressed it gets what's coming to them.
