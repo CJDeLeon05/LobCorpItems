@@ -1,3 +1,5 @@
+- **0.10.0**
+    - Shelter from the 27th of March has moved to its own mod, ShelterFromThe27thOfMarch.
 - **0.9.0**
     - Test build: Luminous Bracelet, a shop item (shelved with the health packs).
     - Shelter: its door no longer turns up on furniture and is industrial grey; Company P's logo shows on the door and the chests; the lockers stand by the shelves and their doors swing when grabbed, as the game's own do; the pallet of boxes fits between the chests; the pillars are clear of the bed.

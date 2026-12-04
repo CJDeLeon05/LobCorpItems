@@ -215,7 +215,7 @@ namespace LobCorpItems
             float greed = Plugin.BraceletGreedSeconds.Value;
             if (warned < 1 && fullFor > greed * 0.6f) { warned = 1; Tell.Local("The bracelet is warm. There's nothing left for it to heal.", 4f); }
             if (warned < 2 && fullFor > greed * 0.85f) { warned = 2; Tell.Local("It keeps healing. Your skin is crawling.", 4f); }
-            if (fullFor >= greed && !Shelter.LocalInside)
+            if (fullFor >= greed)
             {
                 Tell.Local("It shall not forgive greed.", 5f);
                 Kill(me);
@@ -248,7 +248,7 @@ namespace LobCorpItems
         {
             var hp = me.playerHealth;
             bool whole = hp && hp.health >= hp.maxHealth;
-            if (!whole && !Shelter.LocalInside)
+            if (!whole)
             {
                 Tell.Local("It was taken off before the healing was done.", 5f);
                 Kill(me);
