@@ -114,7 +114,7 @@ def sheet():
             if back: vs = vs[::-1]
             f = bm.faces.new(vs); f.material_index = 1 if back else 0
             for l, k in zip(f.loops, (q[::-1] if back else q)):
-                l[uv].uv = (k[0] / nx, k[1] / ny)
+                l[uv].uv = (0.5 * k[0] / nx, k[1] / ny)          # the left page: the top sheet
     put(flat, False)
     put(flap, True)
     put(flap, True, back=True)
@@ -129,7 +129,7 @@ def under_corner():
     pts = [FOLD_A, Vector((PW / 2, -PL / 2, 0)), FOLD_B]
     vs = [bm.verts.new((p.x, p.y, T + 0.0001)) for p in pts]
     f = bm.faces.new(vs)
-    for l, p in zip(f.loops, pts): l[uv].uv = ((p.x + PW / 2) / PW, (p.y + PL / 2) / (PL - HOLE * 0.4))
+    for l, p in zip(f.loops, pts): l[uv].uv = (0.5 + 0.5 * (p.x + PW / 2) / PW, (p.y + PL / 2) / (PL - HOLE * 0.4))   # the right page: the next one
     return obj("under", bm, [M["page"]])
 
 # ---------------------------------------------------------------- the coil: rings through the top edge
