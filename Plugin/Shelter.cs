@@ -23,7 +23,7 @@ namespace LobCorpItems
         const float DoorW = 1.5f, DoorH = 2.45f, DoorD = 0.2f;
         static readonly Vector3 Origin = new Vector3(0f, 1100f, 0f);       // far above any level
         static Vector3 Arrival => Origin + new Vector3(0f, 0.1f, -3.6f);
-        const float PillarX = 1.9f;                                           // the pillars, either side of the middle (as in the portrait)
+        const float PillarX = 1.6f;                                            // the pillars, either side of the middle (as in the portrait)
         static readonly Vector3 ExitDoorAt = new Vector3(0f, 0f, -5f);       // in the room, on its back wall, facing in
 
         static PrefabRef prefab;
@@ -54,7 +54,7 @@ namespace LobCorpItems
         }
 
         /// <summary>Company P's mark, on the plate up on the door.</summary>
-        static void Logo(Transform door) => Decal.Flat(door, Mark, new Vector3(0f, 1.62f, 0.122f), Vector3.forward, 0.27f, 0f);
+        static void Logo(Transform door) => Decal.Flat(door, Mark, new Vector3(0f, 1.53f, 0.1215f), Vector3.forward, 0.27f, 0f);
         const string Mark = "shelter_logo";
 
         // ------------------------------------------------------------------ turning up (host)
@@ -97,6 +97,9 @@ namespace LobCorpItems
             // the floor at its foot
             if (!Physics.Raycast(hit.point + n * 0.5f, Vector3.down, out var floor, 2.5f, ~0, QueryTriggerInteraction.Ignore) || !Solid(floor.collider)) return false;
             if (floor.normal.y < 0.9f) return false;
+            // on the level's floor, not on a bench or a crate standing against the wall
+            float ground = Physics.Raycast(from + Vector3.up * 0.5f, Vector3.down, out var under, 3f, ~0, QueryTriggerInteraction.Ignore) ? under.point.y : from.y;
+            if (Mathf.Abs(floor.point.y - ground) > 0.2f) return false;
             Vector3 foot = new Vector3(hit.point.x, floor.point.y, hit.point.z);
             Vector3 right = Vector3.Cross(Vector3.up, n);
             // the wall is flat and whole where the door goes: every probe meets it at the same depth
@@ -108,8 +111,8 @@ namespace LobCorpItems
                     if (Mathf.Abs(h.distance - 0.5f) > 0.05f || Vector3.Dot(h.normal, n) < 0.97f) return false;
                 }
             // nothing in front of it: room to stand and to come out
-            var centre = foot + n * 0.8f + Vector3.up * 1.3f;
-            foreach (var c in Physics.OverlapBox(centre, new Vector3(0.8f, 1.1f, 0.6f), Quaternion.LookRotation(n), ~0, QueryTriggerInteraction.Ignore))
+            var centre = foot + n * 0.8f + Vector3.up * 1.2f;
+            foreach (var c in Physics.OverlapBox(centre, new Vector3(0.8f, 1.12f, 0.75f), Quaternion.LookRotation(n), ~0, QueryTriggerInteraction.Ignore))
                 if (c) return false;
             at = foot + n * 0.005f;
             facing = Quaternion.LookRotation(n);
@@ -128,6 +131,12 @@ namespace LobCorpItems
         /// <summary>Our own player is in the shelter: nothing may hurt them.</summary>
         internal static bool LocalInside => current && PlayerAvatar.instance && PlayerAvatar.instance.photonView
                                             && current.inside.Contains(PlayerAvatar.instance.photonView.ViewID);
+
+        /// <summary>Anyone at all in the shelter, as this game sees it.</summary>
+        internal static bool AnyoneInside => current && current.inside.Count > 0;
+        /// <summary>Where a player counts as being: at the door, if they're in the shelter.</summary>
+        internal static Vector3 Where(PlayerAvatar p)
+            => current && p.photonView && current.inside.Contains(p.photonView.ViewID) ? current.OutsideSpot : p.transform.position;
 
         void Start()
         {
@@ -353,12 +362,14 @@ namespace LobCorpItems
         }
 
         [PunRPC]
-        public void LockerRPC(int which, bool open)
+        public void LockerRPC(int which, float angle)
         {
             if (which < 0 || which >= Swing.All.Count || !Swing.All[which]) return;
-            Swing.All[which].Set(open);
-            Assets.Play(Assets.LoadSound(open ? Open : Close), Swing.All[which].transform, 0.35f, 8f);
+            Swing.All[which].Set(angle, false);
         }
+
+        // a locker door being pulled round, as with the game's own: hold grab on it and move
+        int dragging = -1; float dragDist, sentAngle, sentAt;
 
         [PunRPC]
         public void BreachRPC()
@@ -395,23 +406,25 @@ namespace LobCorpItems
                 enteredAt = Time.time;
             }
 
-            // a locker door: look at it and [E]
+            // a locker door: grab it and swing it, as with the game's own lockers
             var lc = CameraT;
-            if (lc && Physics.Raycast(lc.position, lc.forward, out var lh, 2.2f, ~0, QueryTriggerInteraction.Ignore))
+            if (dragging >= 0 && (!lc || !SemiFunc.InputHold(InputKey.Grab) || dragging >= Swing.All.Count || !Swing.All[dragging])) dragging = -1;
+            if (dragging < 0 && lc && SemiFunc.InputDown(InputKey.Grab)
+                && Physics.Raycast(lc.position, lc.forward, out var lh, 2.2f, ~0, QueryTriggerInteraction.Ignore))
             {
-                int which = Swing.All.FindIndex(sw => sw && System.Array.IndexOf(sw.Parts, lh.collider) >= 0);
-                if (which >= 0)
+                dragging = Swing.All.FindIndex(sw => sw && System.Array.IndexOf(sw.Parts, lh.collider) >= 0);
+                if (dragging >= 0) { dragDist = lh.distance; Swing.All[dragging].Grip(lh.point); }
+            }
+            if (dragging >= 0)
+            {
+                var sw = Swing.All[dragging];
+                float a = sw.Pull(lc.position + lc.forward * dragDist);
+                if (Mathf.Abs(a - sentAngle) > 2f && Time.time - sentAt > 0.08f && SemiFunc.IsMultiplayer() && view)
                 {
-                    bool open = Swing.All[which].Open;
-                    if (ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Prompt(open ? "Close" : "Open"));
-                    if (SemiFunc.InputDown(InputKey.Interact) && Time.time - lastAsk > 0.4f)
-                    {
-                        lastAsk = Time.time;
-                        if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(LockerRPC), RpcTarget.All, which, !open);
-                        else LockerRPC(which, !open);
-                    }
-                    return;
+                    sentAngle = a; sentAt = Time.time;
+                    view.RPC(nameof(LockerRPC), RpcTarget.Others, dragging, a);
                 }
+                return;
             }
 
             // the exit: look at it and [E]

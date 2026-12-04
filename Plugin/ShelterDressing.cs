@@ -22,6 +22,14 @@ namespace LobCorpItems
             m.SetOverrideTag("RenderType", "Transparent");
             m.renderQueue = 3000;
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.35f);
+            if (tex == "shelter_logo")
+            {
+                // paint, not blood: it should still read in the dark, as the game's own materials do
+                m.EnableKeyword("_EMISSION");
+                m.SetTexture("_EmissionMap", m.mainTexture);
+                m.SetColor("_EmissionColor", new Color(0.35f, 0.35f, 0.35f));
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
             return mats[tex] = m;
         }
 
@@ -90,17 +98,18 @@ namespace LobCorpItems
     internal static class Props
     {
         /// <summary>Which vanilla piece (first one found of each list) goes where: against which wall (L, R, the
-        /// Far wall with the windows, the Back wall with the exit), and where along it.</summary>
-        static readonly (string[] names, char wall, float along)[] Plan =
+        /// Far wall, the Back wall with the exit and the windows) and where along it, at most how wide and deep, and
+        /// whether it stands snug against the piece already on that wall nearest the back (a locker by its shelf).</summary>
+        static readonly (string[] names, char wall, float along, float maxW, float maxD, bool snug)[] Plan =
         {
-            (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'L', -2.4f),
-            (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'L', 0.9f),
-            (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'R', -2.4f),
-            (new[] { "Gym Locker", "Cabinet" }, 'B', -9f),          // tucked into the corners, clear of the windows
-            (new[] { "Gym Locker", "Cabinet" }, 'B', 9f),
-            (new[] { "Barrel Big", "Barrel" }, 'F', 3.4f),
-            (new[] { "Wooden Pallet Boxes", "Wooden Pallet" }, 'F', -3.2f),
-            (new[] { "Bed", "Manor Bed New 1" }, 'R', 2.3f),
+            (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'L', -2.4f, 9f, 9f, false),
+            (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'L', 0.9f, 9f, 9f, false),
+            (new[] { "Metal Storage Shelf", "Arctic Shelf", "Wall Shelf" }, 'R', -2.4f, 9f, 9f, false),
+            (new[] { "Gym Locker", "Cabinet" }, 'L', -9f, 9f, 9f, true),       // beside the shelves, clear of the windows
+            (new[] { "Gym Locker", "Cabinet" }, 'R', -9f, 9f, 9f, true),
+            (new[] { "Barrel Big", "Barrel" }, 'F', 3.4f, 9f, 9f, false),
+            (new[] { "Wooden Pallet Boxes", "Wooden Pallet" }, 'F', -3.2f, 2.0f, 2.0f, false),
+            (new[] { "Bed", "Manor Bed New 1" }, 'R', 2.3f, 9f, 9f, false),
         };
         const float HalfW = 4f, HalfD = 5f;
 
@@ -156,7 +165,8 @@ namespace LobCorpItems
         {
             if (!searched) { waiting = room; return; }
             var holder = new GameObject("Props (being made)"); holder.SetActive(false);
-            foreach (var (names, wall, along) in Plan)
+            var placed = new List<(char wall, Bounds b)>();
+            foreach (var (names, wall, along, maxW, maxD, snug) in Plan)
             {
                 GameObject src = null;
                 foreach (var n in names) if (found.TryGetValue(n, out src) && src) break; else src = null;
@@ -165,7 +175,7 @@ namespace LobCorpItems
                 {
                     var g = Object.Instantiate(src, holder.transform);
                     var hinges = Hinges(g);                      // read before they're stripped: a locker's door still opens
-                    Place(Strip(g), room, wall, along);
+                    placed.Add((wall, Place(Strip(g), room, wall, along, maxW, maxD, snug, placed)));
                     foreach (var h in hinges) Swing.Make(h.door, g.transform.TransformPoint(h.pivot), g.transform.TransformDirection(h.axis), h.angle);
                 }
                 catch (System.Exception e) { Plugin.Log.LogWarning($"Shelter: couldn't place {src.name}: {e.Message}"); }
@@ -209,7 +219,7 @@ namespace LobCorpItems
             return list;
         }
 
-        static void Place(GameObject g, Transform room, char wall, float along)
+        static Bounds Place(GameObject g, Transform room, char wall, float along, float maxW, float maxD, bool snug, List<(char wall, Bounds b)> placed)
         {
             var t = g.transform;
             t.SetParent(room, false);
@@ -222,16 +232,29 @@ namespace LobCorpItems
             }
             // its long side along the wall
             bool wallRunsZ = wall == 'L' || wall == 'R';
-            if ((b.size.x > b.size.z) == wallRunsZ) { t.localRotation = Quaternion.Euler(0f, 90f, 0f); b = Bounds(g, room); }
+            if (snug && wallRunsZ) { t.localRotation = Quaternion.Euler(0f, wall == 'L' ? 90f : -90f, 0f); b = Bounds(g, room); }   // its front to the room
+            else if ((b.size.x > b.size.z) == wallRunsZ) { t.localRotation = Quaternion.Euler(0f, 90f, 0f); b = Bounds(g, room); }
+            // no wider or deeper than its spot allows (the pallet sits between the crates)
+            float w = wallRunsZ ? b.size.z : b.size.x, d = wallRunsZ ? b.size.x : b.size.z;
+            float fit = Mathf.Min(1f, maxW / w, maxD / d);
+            if (fit < 1f) { t.localScale *= fit; b = Bounds(g, room); }
             Vector3 want;
             switch (wall)
             {
-                case 'L': want = new Vector3(-HalfW + b.extents.x + 0.03f, 0f, along); break;
-                case 'R': want = new Vector3(HalfW - b.extents.x - 0.03f, 0f, along); break;
+                case 'L': want = new Vector3(-HalfW + b.extents.x + 0.03f, 0f, Mathf.Clamp(along, -HalfD + b.extents.z + 0.03f, HalfD - b.extents.z - 0.03f)); break;
+                case 'R': want = new Vector3(HalfW - b.extents.x - 0.03f, 0f, Mathf.Clamp(along, -HalfD + b.extents.z + 0.03f, HalfD - b.extents.z - 0.03f)); break;
                 case 'F': want = new Vector3(Mathf.Clamp(along, -HalfW + b.extents.x + 0.03f, HalfW - b.extents.x - 0.03f), 0f, HalfD - b.extents.z - 0.03f); break;
                 default: want = new Vector3(Mathf.Clamp(along, -HalfW + b.extents.x + 0.03f, HalfW - b.extents.x - 0.03f), 0f, -HalfD + b.extents.z + 0.03f); break;
             }
+            if (snug && wallRunsZ)
+            {
+                // right up against the back end of what's already on this wall
+                float edge = float.MaxValue;
+                foreach (var (w2, pb) in placed) if (w2 == wall) edge = Mathf.Min(edge, pb.min.z);
+                if (edge < float.MaxValue) want.z = Mathf.Max(edge - b.extents.z - 0.02f, -HalfD + b.extents.z + 0.03f);
+            }
             t.localPosition += new Vector3(want.x - b.center.x, -b.min.y + 0.002f, want.z - b.center.z);
+            return Bounds(g, room);
         }
 
         /// <summary>Its bounds in the room's space.</summary>
@@ -303,8 +326,8 @@ namespace LobCorpItems
     {
         internal static readonly List<Swing> All = new List<Swing>();
         Vector3 axis; float angle, now, want; Quaternion shut;
+        Vector3 grip;                         // where it was taken hold of, in the shut hinge's space
         internal Collider[] Parts;
-        internal bool Open => want != 0f;
 
         internal static void Make(Transform door, Vector3 pivotWorld, Vector3 axisWorld, float angle)
         {
@@ -320,12 +343,44 @@ namespace LobCorpItems
             All.Add(s);
         }
 
-        internal void Set(bool open) => want = open ? angle : 0f;
+        Quaternion Frame => transform.parent ? transform.parent.rotation * shut : shut;
+
+        /// <summary>Taken hold of at this point (world): remembered as it would be on the shut door.</summary>
+        internal void Grip(Vector3 world)
+        {
+            var local = Quaternion.Inverse(Frame) * (world - transform.position);
+            grip = Quaternion.AngleAxis(-now, axis) * Vector3.ProjectOnPlane(local, axis);
+        }
+
+        /// <summary>Pulled toward this point (world): the door turns to follow it, within its hinge's reach.</summary>
+        internal float Pull(Vector3 world)
+        {
+            var to = Vector3.ProjectOnPlane(Quaternion.Inverse(Frame) * (world - transform.position), axis);
+            if (to.sqrMagnitude < 0.0004f || grip.sqrMagnitude < 0.0004f) return want;
+            Set(Vector3.SignedAngle(grip, to, axis), true);
+            return want;
+        }
+
+        internal void Set(float a, bool now_)
+        {
+            float lo = Mathf.Min(0f, angle), hi = Mathf.Max(0f, angle);
+            want = Mathf.Clamp(a, lo, hi);
+            if (now_) Turn(want);
+        }
+
+        void Turn(float a)
+        {
+            float was = now;
+            now = a;
+            transform.localRotation = shut * Quaternion.AngleAxis(now, axis);
+            // the latch: a clunk as it comes off it and as it goes home
+            bool wasShut = Mathf.Abs(was) < 4f, isShut = Mathf.Abs(now) < 4f;
+            if (wasShut != isShut) Assets.Play(Assets.LoadSound(isShut ? "shelter_close" : "shelter_open"), transform, 0.25f, 8f);
+        }
 
         void Update()
         {
-            now = Mathf.MoveTowards(now, want, 260f * Time.deltaTime);
-            transform.localRotation = shut * Quaternion.AngleAxis(now, axis);
+            if (Mathf.Abs(now - want) > 0.01f) Turn(Mathf.MoveTowards(now, want, 300f * Time.deltaTime));
         }
 
         void OnDestroy() => All.Remove(this);

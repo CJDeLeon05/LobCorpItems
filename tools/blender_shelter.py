@@ -30,8 +30,8 @@ def mat(name, rgb, rough=0.8, metal=0.0, emit=0.0):
     if emit: b.inputs["Emission Color"].default_value = srgb(*rgb); b.inputs["Emission Strength"].default_value = emit
     return m
 M = {
-    "steel": mat("steel", (104, 108, 106), 0.5, 0.6), "steel_dark": mat("steel_dark", (62, 64, 64), 0.6, 0.6),
-    "frame": mat("frame", (80, 82, 82), 0.6, 0.5), "rust": mat("rust", (106, 64, 40), 0.9),
+    "steel": mat("steel", (132, 137, 142), 0.5, 0.6), "steel_dark": mat("steel_dark", (78, 82, 87), 0.6, 0.6),
+    "frame": mat("frame", (98, 102, 107), 0.6, 0.5), "rust": mat("rust", (106, 64, 40), 0.9),
     "hazard_y": mat("hazard_y", (196, 160, 40), 0.7), "hazard_k": mat("hazard_k", (28, 28, 28), 0.7),
     "stencil": mat("stencil", (206, 204, 196), 0.8), "blood": mat("blood", (96, 10, 12), 0.5),
     "blood_old": mat("blood_old", (70, 14, 14), 0.7), "logo_w": mat("logo_w", (220, 222, 226), 0.6),
@@ -135,7 +135,7 @@ for x in (-OW / 2 + 0.09, OW / 2 - 0.09):
 # the wheel lock
 WZ = 1.12
 cyl(door, "hub", (0, leaf_y + LD / 2 + 0.03, WZ), 0.05, 0.06, "steel_dark", "Y", 20)
-torus(door, "wheel", (0, leaf_y + LD / 2 + 0.07, WZ), 0.2, 0.018, "rust")
+torus(door, "wheel", (0, leaf_y + LD / 2 + 0.07, WZ), 0.2, 0.018, "steel_dark")
 for k in range(4):
     a = math.pi / 4 + k * math.pi / 2
     s = box(door, f"spoke{k}", (math.cos(a) * 0.1, leaf_y + LD / 2 + 0.07, WZ + math.sin(a) * 0.1), (0.2, 0.02, 0.02), "steel_dark")
@@ -146,7 +146,7 @@ for k in range(4):
 for z in (0.3, 1.05, 1.8):
     cyl(door, f"hinge{z}", (-OW / 2 + 0.005, leaf_y + LD / 2 + 0.02, z), 0.035, 0.22, "steel_dark", "Z", 12)
 # Company P's mark, a plate up on the leaf
-cyl(door, "logo_plate", (0, leaf_y + LD / 2 + 0.004, 1.62), 0.14, 0.008, "steel_dark", "Y", 32)   # the game lays the logo on it
+cyl(door, "logo_plate", (0, leaf_y + LD / 2 + 0.004, 1.53), 0.14, 0.008, "steel_dark", "Y", 32)   # the game lays the logo on it
 # rust and old blood
 splat(door, "rust_a", (0.3, leaf_y + LD / 2 + 0.003, 0.25), 0.12, (0, 1, 0), "rust")
 splat(door, "rust_b", (-0.25, leaf_y + LD / 2 + 0.003, 1.4), 0.07, (0, 1, 0), "rust")
@@ -190,7 +190,7 @@ def wrap_on_pillar(o, cx, cy, R):
         dx = v.co.x - cx; out = (cy - R) - v.co.y          # how far it stands proud of the plane
         a = dx / R; r = R + 0.003 + max(out, 0.0)
         v.co.x = cx + r * math.sin(a); v.co.y = cy - r * math.cos(a)
-for x, label in ((-1.9, "A01"), (1.9, "A02")):
+for x, label in ((-1.6, "A01"), (1.6, "A02")):
     PR = 0.55
     cyl(room, f"pillar{label}", (x, 0.8, H / 2), PR, H, "pillar", "Z", 48); shell["pillars"].append(room.pop())
     cols.append(((x, 0.8, H / 2), (0.9, 0.9, H)))
