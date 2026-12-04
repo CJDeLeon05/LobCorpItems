@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.10.0";   // keep in sync with manifest.json
+        public const string Version = "0.11.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -44,6 +44,14 @@ namespace LobCorpItems
         // ---- O-09-95 Luminous Bracelet -----------------------------------------------------------------
         internal static ConfigEntry<float> BraceletHealAmount, BraceletHealSeconds, BraceletGraceSeconds, BraceletGreedSeconds, BraceletVolume;
         internal static ConfigEntry<int> BraceletBonus, BraceletPriceMin, BraceletPriceMax;
+
+        // ---- T-09-77 The Heart of Aspiration, Notes from a Crazed Researcher -----------------------------
+        internal static ConfigEntry<int> HeartPriceMin, HeartPriceMax, NotesPriceMin, NotesPriceMax, HeartStrength;
+        internal static ConfigEntry<float> NotesStamina, AspirationSeconds, AspirationVolume;
+
+        // ---- T-09-80 Giant Tree Sap ---------------------------------------------------------------------
+        internal static ConfigEntry<int> SapPriceMin, SapPriceMax, SapChanceStep, SapChanceMax, SapBurstDamage;
+        internal static ConfigEntry<float> SapRegenPerSecond, SapRegenSeconds, SapBurstDelay, SapBurstRange, SapVolume;
 
         // ---- D-09-104 Backward Clock ------------------------------------------------------------------
         internal static ConfigEntry<bool> ClockSpawns;
@@ -128,6 +136,28 @@ namespace LobCorpItems
             BraceletGreedSeconds = Config.Bind(lb, "GreedSeconds", 60f, "Seconds at full health, without a break, before it kills the wearer (Lob Corp: 60).");
             BraceletVolume = Config.Bind(lb, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
+            const string ha = "Heart of Aspiration and Crazed Researcher Notes";
+            HeartPriceMin = Config.Bind(ha, "HeartPriceMin", 2500, "Lowest price of the Heart of Aspiration in the shop, in dollars as the shop shows them.");
+            HeartPriceMax = Config.Bind(ha, "HeartPriceMax", 4000, "Highest price of the Heart of Aspiration.");
+            NotesPriceMin = Config.Bind(ha, "NotesPriceMin", 2500, "Lowest price of the Notes from a Crazed Researcher.");
+            NotesPriceMax = Config.Bind(ha, "NotesPriceMax", 4000, "Highest price of the Notes from a Crazed Researcher.");
+            HeartStrength = Config.Bind(ha, "HeartStrength", 3, "Strength the heart lends while it's in your inventory, in strength upgrades.");
+            NotesStamina = Config.Bind(ha, "NotesStamina", 40f, "Stamina the notes lend while they're in your inventory (a stamina upgrade is 10).");
+            AspirationSeconds = Config.Bind(ha, "KeepSeconds", 30f, "Let go of either within this many seconds of entering the level, or of picking it up, and it kills you.");
+            AspirationVolume = Config.Bind(ha, "Volume", 1f, new ConfigDescription("Loudness of their sounds.", new AcceptableValueRange<float>(0f, 2f)));
+
+            const string gs = "Giant Tree Sap";
+            SapPriceMin = Config.Bind(gs, "PriceMin", 2000, "Lowest price in the shop, in dollars as the shop shows them.");
+            SapPriceMax = Config.Bind(gs, "PriceMax", 3500, "Highest price in the shop.");
+            SapRegenPerSecond = Config.Bind(gs, "RegenPerSecond", 2f, "After the full heal, health given back each second (Lob Corp: about 10 of an agent's much larger health).");
+            SapRegenSeconds = Config.Bind(gs, "RegenSeconds", 60f, "For how long it keeps healing (Lob Corp: 60).");
+            SapChanceStep = Config.Bind(gs, "BurstChanceStep", 15, "Each drink from the same sap is this many percent likelier to take root than the one before; the first is safe (Lob Corp: 15).");
+            SapChanceMax = Config.Bind(gs, "BurstChanceMax", 60, "The chance never goes above this (Lob Corp: 60). It starts again from nothing once it has taken someone.");
+            SapBurstDelay = Config.Bind(gs, "BurstAfterSeconds", 22f, "Seconds after the drink before it bursts; the drinker freezes for the last 2 (Lob Corp: 20 + 2).");
+            SapBurstRange = Config.Bind(gs, "BurstRange", 6f, "How near other players must be to be hurt by the burst (metres).");
+            SapBurstDamage = Config.Bind(gs, "BurstDamage", 40, "Damage the burst does to other players near.");
+            SapVolume = Config.Bind(gs, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -137,6 +167,8 @@ namespace LobCorpItems
             Try("Flesh Idol", FleshIdol.BuildAndRegister);
             Try("Backward Clock", BackwardClock.BuildAndRegister);
             Try("Luminous Bracelet", LuminousBracelet.BuildAndRegister);
+            Try("The Heart of Aspiration and the Crazed Researcher's Notes", Aspiration.BuildAndRegister);
+            Try("Giant Tree Sap", GiantTreeSap.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

@@ -1,3 +1,5 @@
+- **0.11.0**
+    - Test build: three shop items, shelved with the health packs. The Heart of Aspiration (more strength while it's in your inventory), Notes from a Crazed Researcher (more stamina while they're in your inventory) and Giant Tree Sap (drink to heal).
 - **0.10.0**
     - Shelter from the 27th of March has moved to its own mod, ShelterFromThe27thOfMarch.
 - **0.9.0**
