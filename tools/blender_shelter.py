@@ -221,7 +221,7 @@ def crate(name, c, w=1.2, h=0.8, d=0.8):
     slab(name, c, (w, d, h), "crate", True, 0.035)
     x0, y0, z0 = c; fy = y0 - d / 2
     box(room, f"{name}_seam", (x0, y0, z0 + h * 0.28), (w + 0.006, d + 0.006, 0.018), "chest_seam")
-    box(room, f"{name}_lid", (x0, y0, z0 + h / 2 - 0.015), (w - 0.12, d - 0.12, 0.03), "chest_trim", 0.008)
+    box(room, f"{name}_lid", (x0, y0, z0 + h / 2 + 0.006), (w - 0.12, d - 0.12, 0.012), "chest_trim", 0.003)   # stands proud of the top (flush, the two faces fight)
     for sx in (-1, 1):
         for sz in (-1, 1):
             box(room, f"{name}_corner{sx}{sz}", (x0 + sx * (w / 2 - 0.035), fy + 0.03, z0 + sz * (h / 2 - 0.06)), (0.09, 0.08, 0.13), "chest_trim", 0.012)
