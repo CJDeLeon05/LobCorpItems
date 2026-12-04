@@ -64,6 +64,11 @@ namespace LobCorpItems
         internal static ConfigEntry<int> MaidenValueMin, MaidenValueMax;
         internal static ConfigEntry<float> MaidenValuePerTick, MaidenDamageScale, MaidenVolume;
 
+        // ---- O-09-81 Mirror of Adjustment ------------------------------------------------------------------
+        internal static ConfigEntry<bool> MirrorSpawns;
+        internal static ConfigEntry<int> MirrorValueMin, MirrorValueMax, MirrorRepeatLoss;
+        internal static ConfigEntry<float> MirrorVolume;
+
         private void Awake()
         {
             Log = Logger;
@@ -172,6 +177,13 @@ namespace LobCorpItems
             MaidenDamageScale = Config.Bind(wc, "DamageScale", 1f, "Each turn does (turns squared / 30) damage, times this (Lob Corp's own). At 1, a player with 100 health lasts about 21 turns, some 20 seconds.");
             MaidenVolume = Config.Bind(wc, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
+            const string ma = "Mirror of Adjustment";
+            MirrorSpawns = Config.Bind(ma, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
+            MirrorValueMin = Config.Bind(ma, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
+            MirrorValueMax = Config.Bind(ma, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
+            MirrorRepeatLoss = Config.Bind(ma, "RepeatLoss", 2, "Face it more than once in a level and you come out with this many fewer upgrades each time after the first (Lob Corp: 20 stat points).");
+            MirrorVolume = Config.Bind(ma, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -184,6 +196,7 @@ namespace LobCorpItems
             Try("The Heart of Aspiration and the Crazed Researcher's Notes", Aspiration.BuildAndRegister);
             Try("Giant Tree Sap", GiantTreeSap.BuildAndRegister);
             Try("We Can Change Anything", WeCanChangeAnything.BuildAndRegister);
+            Try("Mirror of Adjustment", MirrorOfAdjustment.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)
