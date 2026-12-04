@@ -128,8 +128,18 @@ namespace LobCorpItems
                         foreach (var r in list)
                         {
                             if (found.Count >= want.Count) break;
+                            // loaded in the background (a whole level room at once would stall the game)
                             GameObject module = null;
-                            try { module = r != null && r.IsValid() ? r.Prefab : null; } catch { }
+                            AsyncOperation op = null;
+                            try
+                            {
+                                if (r != null && r.IsValid() && !string.IsNullOrEmpty(r.ResourcePath))
+                                    op = r.Bundle ? (AsyncOperation)r.Bundle.LoadAssetAsync<GameObject>(r.ResourcePath) : Resources.LoadAsync<GameObject>(r.ResourcePath);
+                            }
+                            catch { }
+                            if (op == null) continue;
+                            while (!op.isDone) yield return null;
+                            module = op is ResourceRequest rr ? rr.asset as GameObject : op is AssetBundleRequest br ? br.asset as GameObject : null;
                             if (module)
                                 foreach (var t in module.GetComponentsInChildren<Transform>(true))
                                     if (want.Contains(t.name) && !found.ContainsKey(t.name) && t.GetComponentInChildren<MeshRenderer>(true)) found[t.name] = t.gameObject;

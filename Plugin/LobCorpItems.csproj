@@ -35,6 +35,7 @@
     <Reference Include="$(GameManaged)\UnityEngine.UI.dll" Private="false" />
     <Reference Include="$(GameManaged)\UnityEngine.UIModule.dll" Private="false" />
     <Reference Include="$(GameManaged)\Photon3Unity3D.dll" Private="false" />
+    <Reference Include="$(GameManaged)\UnityEngine.AssetBundleModule.dll" Private="false" />
     <Reference Include="$(ProfileBepInEx)\core\BepInEx.dll" Private="false" />
     <Reference Include="$(ProfileBepInEx)\core\0Harmony.dll" Private="false" />
     <Reference Include="$(ProfileBepInEx)\plugins\Zehs-REPOLib\REPOLib.dll" Private="false" />

@@ -1,6 +1,7 @@
 - **0.8.0**
     - Test build: Shelter from the 27th of March.
     - Its concrete has real texture (panel seams, tie holes, streaks, cracks), matte, not shiny; and more blood, of every size.
+    - No lag spike at the start of a level: its furniture loads in the background.
     - Its breaches let out one of each tier 2 and tier 3 monster, a few at a time (no more lag spike).
     - The shelter: dark, lit only through its windows; A01/A02 painted on the pillars; Company P's chests with its own logo; Lobotomy Corporation's blood; shelves, lockers, barrels and a bed borrowed from REPO's levels, all in industrial grey.
 - **0.7.0**
