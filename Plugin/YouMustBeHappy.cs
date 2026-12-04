@@ -8,11 +8,10 @@ namespace LobCorpItems
     /// <summary>
     /// T-09-94, You Must Be Happy: a booth with a screen on top that says YES or NO. Loot. Step inside and it starts:
     /// the word flips, faster and faster. Press [E] (or step out) to stop it. The longer you stayed, the more it gives
-    /// you on YES, or takes from you on NO, of health, stamina, strength and speed, until the level ends. Lob Corp's
-    /// rules: a new answer replaces the last; too much happiness and you don't come back from the next level; the sixth
-    /// time in a level, it bursts you.
-    /// The one inside times it on their own screen (so what they see is what they get); the host counts the uses;
-    /// every game then changes the live values the shop's upgrades change.
+    /// you one real upgrade on YES (health, stamina, strength or speed, the shop's own), or takes one on NO. Each use
+    /// costs it a fifth of its value. The sixth time in a level, it bursts you (Lob Corp).
+    /// The one inside times it on their own screen (so what they see is what they get); the host counts the uses and
+    /// picks the upgrade; every game then applies it the way the shop's upgrades do.
     /// </summary>
     internal class YouMustBeHappy : MonoBehaviour
     {
@@ -91,7 +90,6 @@ namespace LobCorpItems
             view = GetComponent<PhotonView>();
             screen = transform.Find("Happy Model/Screen")?.GetComponent<MeshRenderer>();
             glow = GetComponentInChildren<Light>(true);
-            Buffs.Ensure();
         }
 
         bool Running => runStart >= 0f;
@@ -225,8 +223,23 @@ namespace LobCorpItems
             var p = WhoIs(who);
             if (!p || p.deadSet) return;
             t = Mathf.Clamp(t, 0f, MaxSeconds);
-            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(ResultRPC), RpcTarget.All, who, t, yes);
-            else ResultRPC(who, t, yes);
+            // which upgrade: any of the four on YES; on NO, one they actually have (none: nothing to take)
+            string id = SemiFunc.PlayerGetSteamID(p);
+            var s = StatsManager.instance;
+            var pick = new List<int>();
+            for (int i = 0; i < 4; i++)
+                if (yes || (s && id != null && Owned(s, i, id) > 0)) pick.Add(i);
+            int stat = t <= 0.05f || pick.Count == 0 ? -1 : pick[Random.Range(0, pick.Count)];
+            // each use costs it a fifth of its value
+            var valuable = GetComponent<ValuableObject>();
+            if (valuable)
+            {
+                float v = valuable.dollarValueCurrent * 0.8f;
+                valuable.dollarValueOriginal = v; valuable.dollarValueCurrent = v;
+                if (SemiFunc.IsMultiplayer()) valuable.photonView.RPC("DollarValueSetRPC", RpcTarget.Others, v);
+            }
+            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(ResultRPC), RpcTarget.All, who, t, yes, stat);
+            else ResultRPC(who, t, yes, stat);
         }
 
         // ------------------------------------------------------------------ everyone
@@ -241,7 +254,7 @@ namespace LobCorpItems
         }
 
         [PunRPC]
-        public void ResultRPC(int who, float t, bool yes)
+        public void ResultRPC(int who, float t, bool yes, int stat)
         {
             StopShowing();
             var p = WhoIs(who);
@@ -249,11 +262,24 @@ namespace LobCorpItems
             StartCoroutine(Dim(2.5f));
             Assets.Play(Assets.LoadSound(yes ? YesSound : NoSound), transform, Plugin.HappyVolume.Value, 15f);
             if (!p) return;
-            // Lob Corp: (t² / 6) stat points each, ten to an upgrade here
-            // rounded up: any stop counts for something (1 upgrade under ~7.7 s, 2 at 10 s, 7 at 20 s, 15 at 30 s)
-            int n = t <= 0.05f ? 0 : Mathf.CeilToInt(t * t / 60f * Plugin.HappyScale.Value);
-            Plugin.Log.LogInfo($"{DisplayName}: {p.name} stopped it on {(yes ? "YES" : "NO")} after {t:0.0} s: {(yes ? "+" : "-")}{n} each.");
-            Buffs.Set(p, yes ? n : -n, t);
+            Plugin.Log.LogInfo($"{DisplayName}: {p.name} stopped it on {(yes ? "YES" : "NO")} after {t:0.0} s: {(stat < 0 ? "nothing" : (yes ? "+1 " : "-1 ") + StatName[stat])}.");
+            // a real upgrade, as the shop's: every game applies it (the save keeps it)
+            string id = SemiFunc.PlayerGetSteamID(p);
+            var pm = PunManager.instance;
+            if (stat >= 0 && pm && id != null)
+            {
+                int d = yes ? 1 : -1;
+                switch (stat)
+                {
+                    case 0: pm.UpgradePlayerHealth(id, d); break;
+                    case 1: pm.UpgradePlayerEnergy(id, d); break;
+                    case 2: pm.UpgradePlayerGrabStrength(id, d); break;
+                    case 3: pm.UpgradePlayerSprintSpeed(id, d); break;
+                }
+            }
+            if (p.isLocal)
+                Tell.Local(stat < 0 ? (yes ? "It made no difference." : "You are not happy, but you had no upgrades for it to take.")
+                         : yes ? $"You are happy. {StatName[stat]} +1." : $"You are not happy. {StatName[stat]} -1.", 5f);
         }
 
         IEnumerator Dim(float after)
@@ -303,116 +329,12 @@ namespace LobCorpItems
             return v ? v.GetComponent<PlayerAvatar>() : null;
         }
 
-        // ------------------------------------------------------------------ the buffs, kept until the level ends
+        static readonly string[] StatName = { "Health", "Stamina", "Strength", "Speed" };
 
-        class Buffs : MonoBehaviour
+        static int Owned(StatsManager s, int stat, string id)
         {
-            static Buffs instance;
-            class Given { public PlayerAvatar p; public int n; public int health, stamina, strength, speed; }
-            static readonly Dictionary<PlayerAvatar, Given> given = new Dictionary<PlayerAvatar, Given>();
-            static Object level;
-            static bool doomed;             // my own game: too happy; the next level takes me
-            static float doomAt = -1f;
-
-            internal static void Ensure()
-            {
-                if (instance) return;
-                var go = new GameObject("LobCorpItems Happy"); Object.DontDestroyOnLoad(go);
-                go.hideFlags = HideFlags.HideAndDontSave;
-                instance = go.AddComponent<Buffs>();
-            }
-
-            static int Has(Dictionary<string, int> d, string id) => d != null && id != null && d.TryGetValue(id, out var v) ? v : 0;
-
-            /// <summary>Every game: a new answer replaces the old one. n upgrades' worth of each (less if it would take
-            /// more than the player has of one).</summary>
-            internal static void Set(PlayerAvatar p, int n, float seconds)
-            {
-                NewLevel();
-                given.TryGetValue(p, out var old);
-                old ??= new Given { p = p };
-                var s = StatsManager.instance;
-                string id = SemiFunc.PlayerGetSteamID(p);
-                int Clamp(Dictionary<string, int> d) => n >= 0 ? n : -Mathf.Min(-n, Has(d, id));
-                var now = new Given
-                {
-                    p = p, n = n,
-                    health = s ? Clamp(s.playerUpgradeHealth) : 0,
-                    stamina = s ? Clamp(s.playerUpgradeStamina) : 0,
-                    strength = s ? Clamp(s.playerUpgradeStrength) : 0,
-                    speed = s ? Clamp(s.playerUpgradeSpeed) : 0,
-                };
-                Apply(p, now.health - old.health, now.stamina - old.stamina, now.strength - old.strength, now.speed - old.speed);
-                given[p] = now;
-
-                if (!p.isLocal) return;
-                int sum = now.health + now.stamina + now.strength + now.speed;
-                string what = $"({seconds:0.0} s) " + (n == 0 ? "It made no difference."
-                            : n > 0 ? $"You are happy. Health, stamina, strength and speed +{n} until the level ends."
-                            : now.health == 0 && now.stamina == 0 && now.strength == 0 && now.speed == 0 ? "You are not happy, but you had no upgrades for it to take."
-                            : $"You are not happy. Health {now.health}, stamina {now.stamina}, strength {now.strength}, speed {now.speed} until the level ends.");
-                if (sum >= Plugin.HappyDoomAt.Value && Plugin.HappyDoomAt.Value > 0) { doomed = true; what += "\nToo happy."; }
-                else doomed = false;
-                Tell.Local(what, 6f);
-            }
-
-            static void Apply(PlayerAvatar p, int health, int stamina, int strength, int speed)
-            {
-                if (strength != 0 && p.physGrabber) p.physGrabber.grabStrength += 0.2f * strength;
-                var hp = p.playerHealth;
-                if (health != 0 && hp)
-                {
-                    hp.maxHealth += 20 * health;
-                    if (p.isLocal)
-                    {
-                        if (health > 0) hp.Heal(20 * health, false);
-                        else if (hp.health > hp.maxHealth) hp.Hurt(hp.health - hp.maxHealth, false);
-                    }
-                }
-                if (!p.isLocal) return;
-                var pc = PlayerController.instance;
-                if (!pc) return;
-                if (stamina != 0)
-                {
-                    pc.EnergyStart += 10f * stamina;
-                    pc.EnergyCurrent = Mathf.Clamp(pc.EnergyCurrent + (stamina > 0 ? 10f * stamina : 0f), 0f, pc.EnergyStart);
-                }
-                if (speed != 0)
-                {
-                    pc.SprintSpeed += speed; pc.SprintSpeedUpgrades += speed; pc.playerOriginalSprintSpeed += speed;
-                }
-            }
-
-            /// <summary>A new level: the game has set everything back from the save, so nothing is given any more.</summary>
-            static void NewLevel()
-            {
-                var lg = LevelGenerator.Instance;
-                if (lg == level) return;
-                level = lg;
-                given.Clear();
-            }
-
-            void Update()
-            {
-                var lg = LevelGenerator.Instance;
-                if (lg != level && lg && lg.Generated)
-                {
-                    NewLevel();
-                    // the doomed: a few seconds into the next real level, they're gone
-                    if (doomed && SemiFunc.RunIsLevel()) { doomed = false; doomAt = Time.time + 5f; }
-                }
-                if (doomAt > 0f && Time.time >= doomAt)
-                {
-                    doomAt = -1f;
-                    var me = PlayerAvatar.instance;
-                    if (me && !me.deadSet && !me.isDisabled && SemiFunc.RunIsLevel())
-                    {
-                        Tell.Local("You were too happy.", 5f);
-                        Plugin.Log.LogInfo($"{DisplayName}: too happy last level; it takes them now.");
-                        me.PlayerDeath(-1);
-                    }
-                }
-            }
+            var d = stat == 0 ? s.playerUpgradeHealth : stat == 1 ? s.playerUpgradeStamina : stat == 2 ? s.playerUpgradeStrength : s.playerUpgradeSpeed;
+            return d != null && d.TryGetValue(id, out var v) ? v : 0;
         }
     }
 }

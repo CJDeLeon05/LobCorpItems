@@ -1,3 +1,5 @@
+- **0.12.3**
+    - You Must Be Happy gives a real upgrade: one each time (health, stamina, strength or speed, as from the shop, kept in your save) on YES, or takes one on NO. Each use costs it 20% of its value. The "too happy" doom is gone; the sixth use in a level still bursts you.
 - **0.12.2**
     - New mod description.
 - **0.12.1**

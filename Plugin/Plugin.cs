@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.12.2";   // keep in sync with manifest.json
+        public const string Version = "0.12.3";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -71,8 +71,8 @@ namespace LobCorpItems
 
         // ---- T-09-94 You Must Be Happy ---------------------------------------------------------------------
         internal static ConfigEntry<bool> HappySpawns;
-        internal static ConfigEntry<int> HappyValueMin, HappyValueMax, HappyDoomAt;
-        internal static ConfigEntry<float> HappyScale, HappyVolume;
+        internal static ConfigEntry<int> HappyValueMin, HappyValueMax;
+        internal static ConfigEntry<float> HappyVolume;
 
         private void Awake()
         {
@@ -193,8 +193,6 @@ namespace LobCorpItems
             HappySpawns = Config.Bind(hy, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
             HappyValueMin = Config.Bind(hy, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
             HappyValueMax = Config.Bind(hy, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
-            HappyScale = Config.Bind(hy, "BuffScale", 1f, "Upgrades given (YES) or taken (NO) of each of health, stamina, strength and speed: (seconds inside)² / 60 times this, rounded up, for at most 30 s (at 1: one under ~8 s, 2 at 10 s, 7 at 20 s, 15 at 30 s).");
-            HappyDoomAt = Config.Bind(hy, "DoomAt", 20, "Given this many upgrades or more in all, you die a few seconds into the next level (Lob Corp: 200 stat points). 0: never.");
             HappyVolume = Config.Bind(hy, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
