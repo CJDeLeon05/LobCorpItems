@@ -26,7 +26,7 @@ namespace LobCorpItems
         static readonly Vector3 ExitDoorAt = new Vector3(0f, 0f, -5f);       // in the room, on its back wall, facing in
 
         static PrefabRef prefab;
-        static Material doorMat, roomMat;
+        static Material doorMat, roomMat, concreteBase;
 
         internal static void BuildAndRegister()
         {
@@ -38,7 +38,9 @@ namespace LobCorpItems
             nv.hasHealth = false;
 
             doorMat = Assets.MakeMaterial(baseMat, DisplayName + " Door", Assets.LoadPalette(DoorMesh + "_albedo"), 0.3f);
-            roomMat = Assets.MakeMaterial(baseMat, DisplayName + " Room", Assets.LoadPalette(RoomMesh + "_albedo"), 0.1f);
+            roomMat = Assets.MakeMaterial(baseMat, DisplayName + " Room", Assets.LoadPalette(RoomMesh + "_albedo"), 0f);
+            if (roomMat.HasProperty("_FresnelAmount")) roomMat.SetFloat("_FresnelAmount", 0f);
+            concreteBase = baseMat;
             var model = new GameObject("Shelter Model") { layer = go.layer };
             model.transform.SetParent(go.transform, false);
             model.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(DoorMesh);
@@ -391,6 +393,11 @@ namespace LobCorpItems
                 shell.transform.SetParent(room.transform, false);
                 shell.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(RoomMesh);
                 shell.AddComponent<MeshRenderer>().sharedMaterial = roomMat;
+                // the concrete shell, textured
+                Concrete(shell.transform, "shelter_floor", "shelter_floor", 3f);
+                Concrete(shell.transform, "shelter_ceiling", "shelter_ceiling", 3f);
+                Concrete(shell.transform, "shelter_walls", "shelter_wall", 2.4f);
+                Concrete(shell.transform, "shelter_pillars", "shelter_pillar", 1.75f, true);
                 // its walls, floor, pillars and crates are solid
                 var b = Assets.Bytes(RoomCols);
                 int n = System.BitConverter.ToInt32(b, 0);
@@ -444,6 +451,37 @@ namespace LobCorpItems
                 g.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             }
 
+            /// <summary>A piece of the shell with a concrete picture laid on it: flat pieces are mapped straight onto
+            /// each face (a tile every `tile` metres); the pillars are wrapped round, once.</summary>
+            static void Concrete(Transform parent, string mesh, string tex, float tile, bool pillars = false)
+            {
+                var src = Assets.LoadMesh(mesh);
+                var m = Object.Instantiate(src); m.name = mesh + " (mapped)";
+                var v = m.vertices; var n = m.normals; var uv = new Vector2[v.Length];
+                for (int i = 0; i < v.Length; i++)
+                {
+                    var p = v[i]; var a = n.Length > i ? n[i] : Vector3.up;
+                    if (pillars)
+                    {
+                        var c = new Vector3(p.x < 0f ? -2.6f : 2.6f, 0f, 0.8f);
+                        float ang = Mathf.Atan2(p.x - c.x, -(p.z - c.z));               // the seam round the back, out of sight
+                        uv[i] = new Vector2(ang / (2f * Mathf.PI) + 0.5f, -p.y / tile);
+                    }
+                    else if (Mathf.Abs(a.y) >= Mathf.Abs(a.x) && Mathf.Abs(a.y) >= Mathf.Abs(a.z)) uv[i] = new Vector2(p.x, p.z) / tile;
+                    else if (Mathf.Abs(a.x) >= Mathf.Abs(a.z)) uv[i] = new Vector2(p.z, -p.y) / tile;
+                    else uv[i] = new Vector2(p.x, -p.y) / tile;
+                }
+                m.uv = uv;
+                var t = Assets.LoadTexture(tex);
+                t.wrapMode = TextureWrapMode.Repeat; t.filterMode = FilterMode.Trilinear; t.anisoLevel = 8;
+                var g = new GameObject(mesh);
+                g.transform.SetParent(parent, false);
+                g.AddComponent<MeshFilter>().sharedMesh = m;
+                var mat = Assets.MakeMaterial(concreteBase, DisplayName + " " + tex, t, 0f);
+                if (mat.HasProperty("_FresnelAmount")) mat.SetFloat("_FresnelAmount", 0f);
+                g.AddComponent<MeshRenderer>().sharedMaterial = mat;
+            }
+
             static Texture2D cookie;
             /// <summary>A window's shape for its light: four panes in a frame.</summary>
             static Texture2D PaneCookie()
@@ -483,6 +521,30 @@ namespace LobCorpItems
                 Decal.Flat(room, "shelter_blood1", new Vector3(3.996f, 0.6f, 0.4f), Vector3.left, 0.8f, 0f);
                 // a crate
                 Decal.Flat(room, "shelter_blood3", new Vector3(0.15f, 1.15f, 3.696f), Vector3.back, 0.45f, 30f);
+                // and more, of every size, scattered the same way on everyone's game
+                var rnd = new System.Random(2703);
+                float R(float a, float b) => a + (float)rnd.NextDouble() * (b - a);
+                for (int i = 0; i < 16; i++)
+                {
+                    float size = i < 5 ? R(0.15f, 0.35f) : i < 12 ? R(0.4f, 0.9f) : R(1.0f, 1.7f);
+                    Decal.Flat(room, "shelter_pool" + rnd.Next(5), new Vector3(R(-3.6f, 3.6f), 0.0042f + i * 0.0003f, R(-4.2f, 4.4f)), Vector3.up, size, R(0f, 360f));
+                }
+                for (int i = 0; i < 10; i++)
+                {
+                    float size = i < 4 ? R(0.15f, 0.3f) : R(0.35f, 1.0f), y = R(0.3f, 2.6f), along = R(-3.4f, 3.4f);
+                    string tex = "shelter_blood" + rnd.Next(5);
+                    switch (rnd.Next(4))
+                    {
+                        case 0: Decal.Flat(room, tex, new Vector3(-3.995f, y, along), Vector3.right, size, R(0f, 360f)); break;
+                        case 1: Decal.Flat(room, tex, new Vector3(3.995f, y, along), Vector3.left, size, R(0f, 360f)); break;
+                        case 2: Decal.Flat(room, tex, new Vector3(along, y, 4.995f), Vector3.back, size, R(0f, 360f)); break;
+                        default:
+                            float x = Mathf.Abs(along) < 1.1f ? Mathf.Sign(along + 0.01f) * R(1.1f, 1.6f) : along;   // not over the exit
+                            Decal.Flat(room, tex, new Vector3(x, Mathf.Min(y, 1.0f), -4.995f), Vector3.forward, size, R(0f, 360f)); break;
+                    }
+                }
+                Decal.OnPillar(room, "shelter_blood2", new Vector3(-2.6f, 0f, 0.8f), 0.55f, 120f, 0.9f, 0.3f);
+                Decal.OnPillar(room, "shelter_blood4", new Vector3(2.6f, 0f, 0.8f), 0.55f, -40f, 1.5f, 0.25f);
                 // the pillars, bent round them
                 Decal.OnPillar(room, "shelter_blood0", new Vector3(-2.6f, 0f, 0.8f), 0.55f, -150f, 1.7f, 0.55f);
                 Decal.OnPillar(room, "shelter_blood3", new Vector3(2.6f, 0f, 0.8f), 0.55f, 160f, 2.4f, 0.7f);

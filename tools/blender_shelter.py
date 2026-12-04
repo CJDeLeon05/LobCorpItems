@@ -161,12 +161,16 @@ def slab(name, c, s, m, collide=True, bevel=0.0):
     if collide: cols.append((c, s))
 W, D, H = 8.0, 10.0, 4.2
 T = 0.4
-slab("floor", (0, 0, -T / 2), (W + 2 * T, D + 2 * T, T), "concrete_floor")
-slab("ceiling", (0, 0, H + T / 2), (W + 2 * T, D + 2 * T, T), "concrete_dark")
-slab("wall_l", (-W / 2 - T / 2, 0, H / 2), (T, D, H), "concrete")
-slab("wall_r", (W / 2 + T / 2, 0, H / 2), (T, D, H), "concrete")
-slab("wall_back", (0, -D / 2 - T / 2, H / 2), (W + 2 * T, T, H), "concrete")          # the exit door goes here
-slab("wall_far", (0, D / 2 + T / 2, H / 2), (W + 2 * T, T, H), "concrete")
+# the concrete shell: its own pieces, so the game can give each a concrete texture of its own
+shell = {"floor": [], "ceiling": [], "walls": [], "pillars": []}
+def shell_slab(group, name, c, s_, m):
+    slab(name, c, s_, m); shell[group].append(room.pop())
+shell_slab("floor", "floor", (0, 0, -T / 2), (W + 2 * T, D + 2 * T, T), "concrete_floor")
+shell_slab("ceiling", "ceiling", (0, 0, H + T / 2), (W + 2 * T, D + 2 * T, T), "concrete_dark")
+shell_slab("walls", "wall_l", (-W / 2 - T / 2, 0, H / 2), (T, D, H), "concrete")
+shell_slab("walls", "wall_r", (W / 2 + T / 2, 0, H / 2), (T, D, H), "concrete")
+shell_slab("walls", "wall_back", (0, -D / 2 - T / 2, H / 2), (W + 2 * T, T, H), "concrete")          # the exit door goes here
+shell_slab("walls", "wall_far", (0, D / 2 + T / 2, H / 2), (W + 2 * T, T, H), "concrete")
 # the windows are on the back wall, either side of the exit, where the portrait's camera stands: their light falls on
 # the bare far wall (the game draws the panes' light there)
 for x in (-2.5, 2.5):
@@ -188,7 +192,7 @@ def wrap_on_pillar(o, cx, cy, R):
         v.co.x = cx + r * math.sin(a); v.co.y = cy - r * math.cos(a)
 for x, label in ((-2.6, "A01"), (2.6, "A02")):
     PR = 0.55
-    cyl(room, f"pillar{label}", (x, 0.8, H / 2), PR, H, "pillar", "Z", 48)
+    cyl(room, f"pillar{label}", (x, 0.8, H / 2), PR, H, "pillar", "Z", 48); shell["pillars"].append(room.pop())
     cols.append(((x, 0.8, H / 2), (0.9, 0.9, H)))
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=False, segments=48, radius1=PR + 0.002, radius2=PR + 0.002, depth=0.5)
@@ -237,6 +241,8 @@ def root(name, kids):
     return r
 root("ShelterDoor", door)
 root("ShelterRoom", room)
+for g, objs in shell.items(): root("Shelter" + g.capitalize(), objs)
+for objs in shell.values(): room.extend(objs)          # (the previews below show the whole room)
 with open(os.path.join(ASSETS, "shelter_room.cols"), "wb") as f:
     f.write(struct.pack("<i", len(cols)))
     for (cx, cy, cz), (sx, sy, sz) in cols: f.write(struct.pack("<6f", cx, cz, cy, sx, sz, sy))   # to the game's axes
