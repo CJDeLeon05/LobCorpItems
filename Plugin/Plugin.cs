@@ -71,7 +71,7 @@ namespace LobCorpItems
 
         // ---- T-09-94 You Must Be Happy ---------------------------------------------------------------------
         internal static ConfigEntry<bool> HappySpawns;
-        internal static ConfigEntry<int> HappyValueMin, HappyValueMax;
+        internal static ConfigEntry<int> HappyValueMin, HappyValueMax, HappyDoomUses;
         internal static ConfigEntry<float> HappyVolume;
 
         private void Awake()
@@ -193,6 +193,7 @@ namespace LobCorpItems
             HappySpawns = Config.Bind(hy, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
             HappyValueMin = Config.Bind(hy, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
             HappyValueMax = Config.Bind(hy, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
+            HappyDoomUses = Config.Bind(hy, "TooHappyAt", 3, "Use it this many times in one level and you're too happy: the next level takes you a few seconds in. 0: never.");
             HappyVolume = Config.Bind(hy, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));

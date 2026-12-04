@@ -9,7 +9,8 @@ namespace LobCorpItems
     /// T-09-94, You Must Be Happy: a booth with a screen on top that says YES or NO. Loot. Step inside and it starts:
     /// the word flips, faster and faster. Press [E] (or step out) to stop it. The longer you stayed, the more it gives
     /// you one real upgrade on YES (health, stamina, strength or speed, the shop's own), or takes one on NO. Each use
-    /// costs it a fifth of its value. The sixth time in a level, it bursts you (Lob Corp).
+    /// costs it a fifth of its value. Too happy: use it too often in one level (TooHappyAt, 3) and the next level
+    /// takes you; the sixth time in a level, it bursts you (Lob Corp).
     /// The one inside times it on their own screen (so what they see is what they get); the host counts the uses and
     /// picks the upgrade; every game then applies it the way the shop's upgrades do.
     /// </summary>
@@ -238,8 +239,10 @@ namespace LobCorpItems
                 valuable.dollarValueOriginal = v; valuable.dollarValueCurrent = v;
                 if (SemiFunc.IsMultiplayer()) valuable.photonView.RPC("DollarValueSetRPC", RpcTarget.Others, v);
             }
-            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(ResultRPC), RpcTarget.All, who, t, yes, stat);
-            else ResultRPC(who, t, yes, stat);
+            // too happy: used too often this level, the next one takes them
+            bool doom = Plugin.HappyDoomUses.Value > 0 && id != null && uses.TryGetValue(id, out var used) && used >= Plugin.HappyDoomUses.Value;
+            if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(ResultRPC), RpcTarget.All, who, t, yes, stat, doom);
+            else ResultRPC(who, t, yes, stat, doom);
         }
 
         // ------------------------------------------------------------------ everyone
@@ -254,7 +257,7 @@ namespace LobCorpItems
         }
 
         [PunRPC]
-        public void ResultRPC(int who, float t, bool yes, int stat)
+        public void ResultRPC(int who, float t, bool yes, int stat, bool doom)
         {
             StopShowing();
             var p = WhoIs(who);
@@ -280,6 +283,7 @@ namespace LobCorpItems
             if (p.isLocal)
                 Tell.Local(stat < 0 ? (yes ? "It made no difference." : "You are not happy, but you had no upgrades for it to take.")
                          : yes ? $"You are happy. {StatName[stat]} +1." : $"You are not happy. {StatName[stat]} -1.", 5f);
+            if (p.isLocal && doom) { Doom.Mark(); Tell.Local("Too happy.", 5f); Plugin.Log.LogInfo($"{DisplayName}: too happy; the next level takes them."); }
         }
 
         IEnumerator Dim(float after)
@@ -327,6 +331,42 @@ namespace LobCorpItems
             if (viewId < 0) return null;
             var v = PhotonView.Find(viewId);
             return v ? v.GetComponent<PlayerAvatar>() : null;
+        }
+
+        /// <summary>My own game: too happy, and a few seconds into the next level, gone.</summary>
+        class Doom : MonoBehaviour
+        {
+            static Doom instance;
+            static Object markedIn;
+            static float at = -1f;
+
+            internal static void Mark()
+            {
+                if (!instance)
+                {
+                    var go = new GameObject("LobCorpItems Too Happy"); Object.DontDestroyOnLoad(go);
+                    go.hideFlags = HideFlags.HideAndDontSave;
+                    instance = go.AddComponent<Doom>();
+                }
+                markedIn = LevelGenerator.Instance;
+            }
+
+            void Update()
+            {
+                var lg = LevelGenerator.Instance;
+                if (markedIn != null && lg && lg != markedIn && lg.Generated && SemiFunc.RunIsLevel()) { markedIn = null; at = Time.time + 5f; }
+                if (at > 0f && Time.time >= at)
+                {
+                    at = -1f;
+                    var me = PlayerAvatar.instance;
+                    if (me && !me.deadSet && !me.isDisabled && SemiFunc.RunIsLevel())
+                    {
+                        Tell.Local("You were too happy.", 5f);
+                        Plugin.Log.LogInfo($"{DisplayName}: too happy last level; it takes them now.");
+                        me.PlayerDeath(-1);
+                    }
+                }
+            }
         }
 
         static readonly string[] StatName = { "Health", "Stamina", "Strength", "Speed" };
