@@ -1,4 +1,5 @@
 - **0.12.3**
+    - Backward Clock: its lit tubes show their numbers again (they were inside the glass, hidden by its glow), front and back.
     - You Must Be Happy gives a real upgrade: one each time (health, stamina, strength or speed, as from the shop, kept in your save) on YES, or takes one on NO. Each use costs it 20% of its value. Use it 3 times in one level (TooHappyAt) and you're too happy: the next level takes you a few seconds in. The sixth use in a level still bursts you. It weighs 4 (was 5).
 - **0.12.2**
     - New mod description.

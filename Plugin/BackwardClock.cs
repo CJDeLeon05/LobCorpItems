@@ -67,7 +67,7 @@ namespace LobCorpItems
         PhotonView view;
         Transform crank;
         MeshRenderer[] tubes = new MeshRenderer[4];
-        MeshRenderer[] digits = new MeshRenderer[4];
+        MeshRenderer[] digits = new MeshRenderer[8];   // two to a tube: one on its front, one on its back
         UnityEngine.Light[] glows = new UnityEngine.Light[4];
         Material glassMat, litMat;
         AudioSource tick, hum;
@@ -91,7 +91,7 @@ namespace LobCorpItems
                 var t = model ? model.Find("Tube " + i) : null;
                 if (!t) continue;
                 tubes[i] = t.GetComponent<MeshRenderer>();
-                digits[i] = DigitQuad(t);
+                digits[i * 2] = DigitQuad(t, true); digits[i * 2 + 1] = DigitQuad(t, false);
                 var lg = new GameObject("Glow").AddComponent<UnityEngine.Light>();
                 lg.transform.SetParent(t, false); lg.transform.localPosition = new Vector3(0f, 0.09f, 0.08f);
                 lg.type = LightType.Point; lg.color = Amber; lg.range = 0.7f * Scale; lg.intensity = 1.4f; lg.enabled = false;
@@ -111,20 +111,26 @@ namespace LobCorpItems
         }
 
         static Mesh quad;
-        MeshRenderer DigitQuad(Transform tube)
+        /// <summary>A digit on the outside of a tube's glass (so the lit glass never hides it), sized to the tube,
+        /// facing out of one side of it and reading the right way round from there.</summary>
+        MeshRenderer DigitQuad(Transform tube, bool front)
         {
             if (!quad)
             {
                 quad = new Mesh { name = "Clock Digit" };
-                float w = 0.034f, h = 0.046f;
-                quad.vertices = new[] { new Vector3(-w, -h), new Vector3(w, -h), new Vector3(w, h), new Vector3(-w, h) };
-                quad.uv = new[] { new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1) };   // read from the front (+z)
+                quad.vertices = new[] { new Vector3(-0.5f, -0.5f), new Vector3(0.5f, -0.5f), new Vector3(0.5f, 0.5f), new Vector3(-0.5f, 0.5f) };
+                quad.uv = new[] { new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1) };   // read from +z
                 quad.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };                                       // both sides
                 quad.RecalculateNormals(); quad.RecalculateBounds();
             }
+            var mf = tube.GetComponent<MeshFilter>();
+            var b = mf && mf.sharedMesh ? mf.sharedMesh.bounds : new Bounds(new Vector3(0f, 0.08f, 0f), new Vector3(0.1f, 0.2f, 0.1f));
+            float w = b.size.x * 0.6f, h = w * 1.4f;
             var g = new GameObject("Digit") { layer = tube.gameObject.layer };
             g.transform.SetParent(tube, false);
-            g.transform.localPosition = new Vector3(0f, 0.08f, 0.05f);
+            g.transform.localPosition = new Vector3(b.center.x, b.center.y, front ? b.max.z + 0.003f : b.min.z - 0.003f);
+            g.transform.localRotation = front ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f);
+            g.transform.localScale = new Vector3(w, h, 1f);
             g.AddComponent<MeshFilter>().sharedMesh = quad;
             var r = g.AddComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -181,11 +187,13 @@ namespace LobCorpItems
                 bool lit = !dead && (i < turned || charging);
                 tubes[i].sharedMaterial = lit && litMat ? litMat : glassMat;
                 if (glows[i]) glows[i].enabled = lit;
-                if (digits[i])
+                int d = counter / (int)Mathf.Pow(10, 3 - i) % 10;
+                for (int k = 0; k < 2; k++)
                 {
-                    digits[i].enabled = lit;
-                    int d = counter / (int)Mathf.Pow(10, 3 - i) % 10;
-                    if (lit) digits[i].sharedMaterial = Fx.Mat("clock_d" + d);
+                    var r = digits[i * 2 + k];
+                    if (!r) continue;
+                    r.enabled = lit;
+                    if (lit) r.sharedMaterial = Fx.Mat("clock_d" + d);
                 }
             }
         }
