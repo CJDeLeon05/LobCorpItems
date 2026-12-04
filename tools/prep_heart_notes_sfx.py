@@ -29,7 +29,7 @@ def write(name, x, peak=0.9):
     (x * 32000).astype("<i2").tofile(pcm)
     subprocess.run([sys.executable, os.path.join(HERE, "pcm_to_adpcm.py"), pcm], check=True)
 
-write("heart_beat", load("heart_notes/Nullthing_Heartbeat"))
+write("heart_beat", load("heart_notes/Nullthing_Heartbeat"), peak=0.3)    # a dense, loud sound: kept well down
 write("notes_page", load("heart_notes/movepage"))
 write("sap_drink", load("sap/Scarecrow_Drink"))
 write("sap_burst", load("sap/MagicalGirl_Snake_DeadBoom"))

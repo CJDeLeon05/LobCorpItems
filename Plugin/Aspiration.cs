@@ -173,7 +173,7 @@ namespace LobCorpItems
                 var r = coreT ? coreT.GetComponent<MeshRenderer>() : null;
                 if (r) { coreMat = new Material(r.sharedMaterial); r.sharedMaterial = coreMat; }
                 glow = model.GetComponentInChildren<Light>(true);
-                beat = Assets.Loop(Assets.LoadSound(BeatSound), transform, 0.35f * Plugin.AspirationVolume.Value, 5f);
+                beat = Assets.Loop(Assets.LoadSound(BeatSound), transform, 0.25f * Plugin.AspirationVolume.Value, 5f);
             }
             if (!All.Contains(this)) All.Add(this);
             Ticker.Ensure();

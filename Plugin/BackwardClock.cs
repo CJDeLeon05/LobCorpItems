@@ -357,7 +357,7 @@ namespace LobCorpItems
                     float t = Time.time - flashAt;
                     a = Mathf.Clamp01(0.55f + t * 1.5f);
                     w = Mathf.Clamp01((t - 0.3f) / 1.1f);
-                    if (PlayerController.instance) PlayerController.instance.InputDisable(0.2f);
+                    if (t < 2f && PlayerController.instance) PlayerController.instance.InputDisable(0.2f);   // only through the flash
                 }
                 streaks.color = new Color(1f, 1f, 1f, a);
                 white.color = new Color(1f, 0.97f, 0.9f, w);
