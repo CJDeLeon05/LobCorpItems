@@ -169,6 +169,17 @@ namespace LobCorpItems
             if (sound != null) { var a = Find<PhysAudio>("PhysAudio " + sound); if (a) v.audioPreset = a; }
         }
 
+        /// <summary>An exact weight, for one between the game's presets (REPO: about 7 and up can't be lifted alone).</summary>
+        internal static void Mass(GameObject go, float mass)
+        {
+            var v = go.GetComponent<ValuableObject>();
+            if (!v) return;
+            var a = ScriptableObject.CreateInstance<PhysAttribute>();
+            a.name = "PhysAttribute " + go.name; a.mass = mass;
+            Object.DontDestroyOnLoad(a);
+            v.physAttributePreset = a;
+        }
+
         internal static PrefabRef Register(GameObject loot, bool inLevels)
         {
             var r = inLevels ? REPOLib.Modules.Valuables.RegisterValuable(loot)

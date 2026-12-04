@@ -20,10 +20,10 @@ ITEMS = {
     "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75}),
     "redshoes": ("redshoes.blend", ["RedShoe"], 0.5, False, "08", {"pair": True}),
     "theresia": ("theresia.blend", ["Theresia", "TheresiaDancer"], 0.8, True, "09", {}),
-    "bald":     ("mesh", [("bald", "bald_bald")], 0.85, False, "11", {"lift": 0.55}),
+    "bald":     ("mesh", [("bald", "bald_notbald")], 0.85, False, "11", {"lift": 0.55}),
     "dtm":      ("mesh", [("dtm", "dtm_albedo"), ("dtm_button", "dtm_albedo")], 0.95, False, "47", {}),
     "fleshidol": ("fleshidol.blend", ["FleshIdol", "FleshIdolFlesh"], 1.9, False, "79", {}),
-    "clock":    ("backwardclock.blend", ["BackwardClock", "BackwardClockCrank", "BackwardClockTube"], 1.5, False, "04", {"turn": 180}),
+    "clock":    ("clock", None, 1.85, False, "04", {}),                    # as tall as in game (2.5x the old model): taller than an employee
     "bracelet": ("bracelet.blend", ["Bracelet", "BraceletGem"], 0.42, True, "95", {"stand": True}),
     "heart":    ("heart.blend", ["Heart", "HeartClump", "HeartCore"], 0.58, True, "77", {}),
     "notes":    ("notes.blend", ["Notes"], 0.68, True, "21", {"stand": True}),
@@ -177,8 +177,40 @@ def read_mesh(name, albedo):
     me.transform(Matrix.Rotation(math.pi, 4, "Z"))      # the game's meshes face +z (Unity), +y here: turn them to us
     return link(bpy.data.objects.new(name, me))
 
+def unity(x, y, z):
+    """a point in a game model's space, where read_mesh puts it"""
+    return Vector((-x, -z, y))
+
+def clock_parts():
+    """the Backward Clock as the game builds it (Plugin/BackwardClock.cs), its four nixies lit, counting 0104"""
+    objs = [read_mesh("clock", "clock_albedo")]
+    crank = read_mesh("clock_crank", "clock_crank_albedo"); crank.location = unity(-0.434, 0.27, 0); objs.append(crank)
+    glass = mat("nixie glass", (255, 150, 70), 0.7, emit=0.25, alpha=0.3)
+    for i, (x, d) in enumerate(zip((0.24, 0.08, -0.08, -0.24), "0104")):
+        t = read_mesh("clock_tube", "clock_tube_albedo"); t.location = unity(x, 0.469, 0)
+        t.data.materials[0] = glass; objs.append(t)
+        w, h = 0.034, 0.046                                   # the digit, as DigitQuad
+        c = unity(x, 0.469 + 0.08, 0.05)
+        me = bpy.data.meshes.new("digit"); me.from_pydata([(-w, 0, -h), (w, 0, -h), (w, 0, h), (-w, 0, h)], [], [(0, 1, 2, 3)])
+        uv = me.uv_layers.new(name="UVMap")
+        for li, q in zip(range(4), ((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[li].uv = q
+        m = bpy.data.materials.new("digit " + d); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+        tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = bpy.data.images.load(os.path.join(ASSETS, "clock_d" + d + ".png"))
+        em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Strength"].default_value = 1.3
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mix = nt.nodes.new("ShaderNodeMixShader"); out = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(tx.outputs["Color"], em.inputs["Color"]); nt.links.new(tx.outputs["Alpha"], mix.inputs[0])
+        nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], out.inputs[0])
+        me.materials.append(m)
+        g = link(bpy.data.objects.new("digit", me)); g.location = c; objs.append(g)
+        lg = link(bpy.data.objects.new("nixie", bpy.data.lights.new("nixie", "POINT")))
+        lg.data.energy = 1.5; lg.data.color = (1.0, 0.62, 0.2); lg.data.shadow_soft_size = 0.02
+        lg.location = unity(x, 0.469 + 0.09, -0.12); objs.append(lg)   # behind, so it lights the cabinet, not a glare on the glass
+    return objs
+
 def load_item(src, roots):
-    if src == "mesh":
+    if src == "clock":
+        objs = clock_parts()
+    elif src == "mesh":
         objs = [read_mesh(n, a) for n, a in roots]
     else:
         with bpy.data.libraries.load(os.path.join(PREVIEW, src)) as (f, t): t.objects = list(f.objects)

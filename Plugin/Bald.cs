@@ -58,6 +58,7 @@ namespace LobCorpItems
         float bobPhase, working, spin;
         bool started;
         bool wasAllBald;
+        bool shavedSomeone;         // it has its own hair until it has taken someone's
         readonly Dictionary<PlayerAvatar, bool> hadHair = new Dictionary<PlayerAvatar, bool>();
 
         void Start()
@@ -161,6 +162,7 @@ namespace LobCorpItems
                 if (started && hadHair.TryGetValue(p, out bool before) && before && !hair && (Near(p) || Time.time < calledUntil))
                 {
                     HeadShine(p, 1f);
+                    shavedSomeone = true;
                     Assets.Play(Assets.LoadSound(Sound), transform, Plugin.BaldVolume.Value, 15f);
                 }
                 hadHair[p] = hair;
@@ -176,7 +178,7 @@ namespace LobCorpItems
             wasAllBald = allBald;
             started = true;
 
-            var form = anyNearHair ? Form.Balding : anyHair ? Form.NotBald : Form.Bald;
+            var form = anyNearHair ? Form.Balding : anyHair || !shavedSomeone ? Form.NotBald : Form.Bald;
             if (face && faceMats != null && face.sharedMaterial != faceMats[(int)form]) face.sharedMaterial = faceMats[(int)form];
 
             // it turns its face to the nearest head of hair; with none left, it drifts round, content
@@ -201,6 +203,7 @@ namespace LobCorpItems
         public void EveryoneBaldRPC()
         {
             calledUntil = Time.time + 5f;
+            shavedSomeone = true;
             Burst(transform, Vector3.up * Radius, 0.5f, 10, 1.6f, 4f, 6f);
             if (MyHair().Count > 0) ShaveMe();
         }

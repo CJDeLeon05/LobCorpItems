@@ -26,14 +26,16 @@ namespace LobCorpItems
         const float TubeFoot = 0.469f;
         static readonly Vector3 Pivot = new Vector3(-0.434f, 0.27f, 0f);
         static readonly Color Amber = new Color(1f, 0.62f, 0.2f);
+        const float Scale = 2.5f;           // as in the game: a bit taller than an employee (1.85 m)
 
         internal static void BuildAndRegister()
         {
             var go = Loot.CloneValuable(Loot.Big, LootName, out var baseMat, out var box);
-            Loot.Feel(go, "Heavy", null, null);
+            Loot.Mass(go, 5f);                  // big, but one person can still lift it
 
             var model = new GameObject("Backward Clock Model") { layer = go.layer };
             model.transform.SetParent(go.transform, false);
+            model.transform.localScale = Vector3.one * Scale;
             Part(model.transform, "Cabinet", Mesh, baseMat, go.layer, 0.35f, Vector3.zero);
             Part(model.transform, "Crank", CrankMesh, baseMat, go.layer, 0.5f, Pivot);
             var glass = Assets.MakeMaterial(baseMat, DisplayName + " Glass", Assets.LoadPalette(TubeMesh + "_albedo"), 0.85f);
@@ -43,9 +45,9 @@ namespace LobCorpItems
                 t.GetComponent<MeshRenderer>().sharedMaterial = glass;
             }
 
-            Loot.FitBox(box, new Bounds(new Vector3(0f, 0.22f, 0f), new Vector3(0.9f, 0.44f, 0.43f)));        // the cabinet
-            Loot.AddBox(box, new Bounds(new Vector3(0f, 0.58f, 0f), new Vector3(0.9f, 0.3f, 0.32f)));         // the tubes' housing
-            Loot.SetValue(go, ValuableVolume.Type.Wide, Plugin.ClockValueMin.Value, Plugin.ClockValueMax.Value, DisplayName);
+            Loot.FitBox(box, new Bounds(new Vector3(0f, 0.22f, 0f) * Scale, new Vector3(0.9f, 0.44f, 0.43f) * Scale));        // the cabinet
+            Loot.AddBox(box, new Bounds(new Vector3(0f, 0.58f, 0f) * Scale, new Vector3(0.9f, 0.3f, 0.32f) * Scale));         // the tubes' housing
+            Loot.SetValue(go, ValuableVolume.Type.VeryTall, Plugin.ClockValueMin.Value, Plugin.ClockValueMax.Value, DisplayName);
             go.AddComponent<BackwardClock>();
             Loot.Register(go, Plugin.ClockSpawns.Value);
         }
@@ -92,7 +94,7 @@ namespace LobCorpItems
                 digits[i] = DigitQuad(t);
                 var lg = new GameObject("Glow").AddComponent<UnityEngine.Light>();
                 lg.transform.SetParent(t, false); lg.transform.localPosition = new Vector3(0f, 0.09f, 0.08f);
-                lg.type = LightType.Point; lg.color = Amber; lg.range = 0.7f; lg.intensity = 1.4f; lg.enabled = false;
+                lg.type = LightType.Point; lg.color = Amber; lg.range = 0.7f * Scale; lg.intensity = 1.4f; lg.enabled = false;
                 glows[i] = lg;
             }
             glassMat = tubes[0] ? tubes[0].sharedMaterial : null;
@@ -258,7 +260,7 @@ namespace LobCorpItems
         {
             var g = new GameObject("Backward Clock Energy");
             g.transform.SetParent(transform, false);
-            g.transform.localPosition = new Vector3(0f, 0.6f, 0f);
+            g.transform.localPosition = new Vector3(0f, 0.6f * Scale, 0f);
             energy = g.AddComponent<ParticleSystem>();
             energy.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
             var main = energy.main;

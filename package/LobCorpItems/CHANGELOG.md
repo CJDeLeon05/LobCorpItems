@@ -1,3 +1,6 @@
+- **0.11.1**
+    - The Backward Clock is as big as it was in the facility: a little taller than an employee, and heavy (but one person can still lift it).
+    - You're Bald... keeps its own hair until it has taken someone's.
 - **0.11.0**
     - Test build: three shop items, shelved with the health packs. The Heart of Aspiration (more strength while it's in your inventory), Notes from a Crazed Researcher (more stamina while they're in your inventory) and Giant Tree Sap (drink to heal).
 - **0.10.0**
