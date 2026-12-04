@@ -10,6 +10,34 @@ namespace LobCorpItems
         internal static readonly string[] Small = { "Valuables/02 Small/Valuable Wizard Love Potion", "Valuables/02 Small/Valuable Museum Car" };
         internal static readonly string[] Big = { "Valuables/04 Big/Valuable Manor Television", "Valuables/04 Big/Valuable Museum Boombox" };
 
+        /// <summary>Point a shop item's icon camera at its model (its bounds in the item's own space), tipped down by `pitch`
+        /// degrees so a flat thing is seen from above, near enough to fill the icon.</summary>
+        internal static void FrameIcon(GameObject root, Bounds local, float pitch = 0f, float margin = 1.15f)
+        {
+            var icon = root.transform.Find("SemiIcon Maker");
+            if (!icon) return;
+            var maker = icon.GetComponent<SemiIconMaker>();
+            var cam = maker && maker.iconCamera ? maker.iconCamera : icon.GetComponentInChildren<Camera>(true);
+            var ct = cam ? cam.transform : icon;
+            if (pitch != 0f) icon.rotation = Quaternion.AngleAxis(pitch, ct.right) * icon.rotation;
+            float tanV = Mathf.Tan((cam ? cam.fieldOfView : 30f) * 0.5f * Mathf.Deg2Rad);
+            float aspect = maker && maker.renderTexture ? (float)maker.renderTexture.width / maker.renderTexture.height : 1f;
+            float tanH = tanV * aspect;
+            var rt = root.transform;
+            Vector3 f = rt.InverseTransformDirection(ct.forward), r = rt.InverseTransformDirection(ct.right), u = rt.InverseTransformDirection(ct.up);
+            float dist = 0f, nearest = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                var rel = Vector3.Scale(local.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                float x = Vector3.Dot(rel, r), y = Vector3.Dot(rel, u), z = Vector3.Dot(rel, f);
+                dist = Mathf.Max(dist, margin * Mathf.Abs(x) / tanH - z, margin * Mathf.Abs(y) / tanV - z);
+                nearest = Mathf.Max(nearest, -z);
+            }
+            if (cam) dist = Mathf.Max(dist, nearest + cam.nearClipPlane + 0.02f);
+            Vector3 want = rt.TransformPoint(local.center - f * dist);
+            icon.position += want - ct.position;
+        }
+
         internal static GameObject Holder(string name)
         {
             var holder = new GameObject("LobCorpItems Prefabs " + name);

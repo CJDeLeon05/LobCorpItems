@@ -42,8 +42,8 @@ namespace LobCorpItems
         internal static ConfigEntry<int> IdolValueMin, IdolValueMax;
         internal static ConfigEntry<float> IdolPrayDamage, IdolHealPerSecond, IdolVolume;
         // ---- O-09-95 Luminous Bracelet -----------------------------------------------------------------
-        internal static ConfigEntry<float> BraceletChance, BraceletHealAmount, BraceletHealSeconds, BraceletGraceSeconds, BraceletGreedSeconds, BraceletVolume;
-        internal static ConfigEntry<int> BraceletBonus;
+        internal static ConfigEntry<float> BraceletHealAmount, BraceletHealSeconds, BraceletGraceSeconds, BraceletGreedSeconds, BraceletVolume;
+        internal static ConfigEntry<int> BraceletBonus, BraceletPriceMin, BraceletPriceMax;
 
         // ---- T-09-82 Shelter from the 27th of March ------------------------------------------------------
         internal static ConfigEntry<float> ShelterChance, ShelterSafeSeconds, ShelterHealPerSecond;
@@ -129,7 +129,8 @@ namespace LobCorpItems
             ShelterHealPerSecond = Config.Bind(h, "HealPerSecond", 1f, "Health that slowly comes back each second inside.");
 
             const string lb = "Luminous Bracelet";
-            BraceletChance = Config.Bind(lb, "ChancePerLevel", 0.3f, new ConfigDescription("Chance it turns up in a level (it isn't loot: it takes no valuable's place and is worth nothing).", new AcceptableValueRange<float>(0f, 1f)));
+            BraceletPriceMin = Config.Bind(lb, "PriceMin", 4000, "Lowest price in the shop, in dollars as the shop shows them.");
+            BraceletPriceMax = Config.Bind(lb, "PriceMax", 6000, "Highest price in the shop.");
             BraceletBonus = Config.Bind(lb, "MaxHealthBonus", 15, "Extra max health while it's worn (Lob Corp: Fortitude +15).");
             BraceletHealAmount = Config.Bind(lb, "HealAmount", 2.4f, "Health it gives back each time, while the wearer is hurt (Lob Corp: 2.4).");
             BraceletHealSeconds = Config.Bind(lb, "HealSeconds", 3f, "Seconds between heals (Lob Corp: 3).");

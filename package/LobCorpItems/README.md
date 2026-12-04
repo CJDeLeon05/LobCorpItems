@@ -29,7 +29,7 @@ Values, spawning and most timings can be changed in the config.
 **T-09-82.** A steel bunker door, set into a wall where no door should be. Behind it, the safest place on Earth. Nothing in there can hurt you. Nothing out there is so lucky.
 
 ### Luminous Bracelet
-**O-09-95.** A black metal cuff with a turquoise stone that glows softly. Put it on and every wound closes without a scar. It is meant only for those in true need.
+**O-09-95.** A black metal cuff with a turquoise stone that glows softly. Sold in the shop. Put it on and every wound closes without a scar. It is meant only for those in true need.
 
 ## Credits
 

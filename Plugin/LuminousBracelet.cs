@@ -5,8 +5,8 @@ using UnityEngine;
 namespace LobCorpItems
 {
     /// <summary>
-    /// O-09-95, Luminous Bracelet: an open cuff of black metal with a turquoise stone that glows. Not loot: it turns up
-    /// now and then on its own and is worth nothing. Hold it and press [E] to put it on; it goes round the wearer's
+    /// O-09-95, Luminous Bracelet: an open cuff of black metal with a turquoise stone that glows. Bought in the shop,
+    /// shelved with the health packs. Hold it and press [E] to put it on (not in the shop); it goes round the wearer's
     /// left wrist. Its Lob Corp rules (HealthBracelet in the game's code), with REPO's 100 HP:
     ///   worn:                 max health +15 (the game's Fortitude +15), and 2.4 health back every 3 s
     ///   taken off while hurt: the wearer dies
@@ -16,25 +16,36 @@ namespace LobCorpItems
     /// </summary>
     internal class LuminousBracelet : MonoBehaviour
     {
-        internal const string PrefabName = "Valuable LuminousBracelet";
+        internal const string PrefabName = "Item LuminousBracelet";
         internal const string DisplayName = "Luminous Bracelet";
         const string Mesh = "bracelet", GemMesh = "bracelet_gem", EquipSound = "bracelet_equip", HealSound = "bracelet_heal", DeathSound = "bracelet_death";
         const float RingR = 0.055f, BandH = 0.016f, InnerR = 0.052f;
         static readonly Color Glow = new Color(0.3f, 1f, 0.82f);
 
-        static PrefabRef prefab;
         static Material bandMat, gemMat;
 
+        /// <summary>A shop item, on the small health pack (hold it, press [E]): its pack is taken out and the bracelet put in.</summary>
         internal static void BuildAndRegister()
         {
-            var go = Loot.CloneValuable(Loot.Small, PrefabName, out var baseMat, out var box);
-            Loot.LookLike(go, Loot.SolidSmall, ref baseMat);        // metal, not the potion's glass
-            Loot.Feel(go, "Light", "Strong+", null);
-            // not a valuable: worth nothing, never counted, and nothing breaks it
-            var v = go.GetComponent<ValuableObject>();
-            var nv = go.AddComponent<NotValuableObject>();
-            if (v) { nv.physAttributePreset = v.physAttributePreset; nv.audioPreset = v.audioPreset; nv.durabilityPreset = v.durabilityPreset; Object.DestroyImmediate(v); }
-            nv.hasHealth = false;
+            const string basePath = "Items/Item Health Pack Small";
+            var basePrefab = Resources.Load<GameObject>(basePath);
+            if (!basePrefab) throw new System.Exception($"Base item \"{basePath}\" not found. The game may have been updated.");
+            Item baseItem = basePrefab.GetComponent<ItemAttributes>()?.item;
+            if (!baseItem) throw new System.Exception($"\"{basePath}\" has no Item asset.");
+            var go = Object.Instantiate(basePrefab, Loot.Holder(PrefabName).transform);
+            go.name = PrefabName;
+
+            Material baseMat = null;
+            var heal = go.GetComponent<ItemHealthPack>();
+            if (heal)
+            {
+                if (heal.mesh) baseMat = heal.mesh.sharedMaterial;
+                if (heal.propLight && heal.propLight.lightComponent) heal.propLight.lightComponent.enabled = false;
+                Object.DestroyImmediate(heal);
+            }
+            foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { if (!baseMat && r is MeshRenderer) baseMat = r.sharedMaterial; r.enabled = false; }
+            foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
+            foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true)) { var main = ps.main; main.playOnAwake = false; }
 
             bandMat = Assets.MakeMaterial(baseMat, DisplayName, Assets.LoadPalette(Mesh + "_albedo"), 0.6f);
             gemMat = GemMaterial();
@@ -45,9 +56,32 @@ namespace LobCorpItems
             light.transform.localPosition = new Vector3(-RingR - 0.04f, 0.03f, 0f);
             light.type = LightType.Point; light.color = Glow; light.range = 1.4f; light.intensity = 0.9f; light.shadows = LightShadows.None;
 
-            Loot.FitBox(box, new Bounds(new Vector3(-0.004f, BandH / 2f, 0f), new Vector3(2f * RingR + 0.03f, BandH + 0.004f, 2f * RingR + 0.006f)));
+            var size = new Vector3(2f * RingR + 0.03f, BandH + 0.01f, 2f * RingR + 0.006f);
+            var box = go.transform.Find("Semi Box Collider");
+            if (box)
+            {
+                box.localPosition = new Vector3(-0.004f, size.y * 0.5f, 0f);
+                box.localRotation = Quaternion.identity;
+                box.localScale = Vector3.Max(size, Vector3.one * 0.05f);
+            }
+            Loot.FrameIcon(go, new Bounds(new Vector3(0f, size.y * 0.5f, 0f), size), 35f);
+
+            var item = Object.Instantiate(baseItem);
+            item.name = PrefabName;
+            item.itemName = DisplayName;
+            item.itemNameLocalized = null;
+            item.description = "A bracelet that gives off a soft turquoise light. It heals every wound. It must only be worn by those in true need.";
+            item.itemType = SemiFunc.itemType.healthPack;     // shelved with the health packs
+            var value = ScriptableObject.CreateInstance<Value>();
+            value.name = "Value - " + DisplayName;
+            value.valueMin = Plugin.BraceletPriceMin.Value / 4f;   // the shop shows four times the stored value
+            value.valueMax = Mathf.Max(Plugin.BraceletPriceMin.Value, Plugin.BraceletPriceMax.Value) / 4f;
+            item.value = value;
+            Object.DontDestroyOnLoad(item); Object.DontDestroyOnLoad(value);
+            go.GetComponent<ItemAttributes>().item = item;
             go.AddComponent<LuminousBracelet>();
-            prefab = Loot.Register(go, false);
+            if (REPOLib.Modules.Items.RegisterItem(go.GetComponent<ItemAttributes>()) == null)
+                throw new System.Exception("REPOLib refused to register it (see REPOLib errors above).");
         }
 
         static Material GemMaterial()
@@ -76,34 +110,11 @@ namespace LobCorpItems
             return model;
         }
 
-        // ------------------------------------------------------------------ turning up (host)
-
-        /// <summary>When a level is ready, the host may put one somewhere a small valuable could go.</summary>
-        internal static void LevelReady()
-        {
-            if (prefab == null || !SemiFunc.IsMasterClientOrSingleplayer() || !SemiFunc.RunIsLevel()) return;
-            if (Random.value >= Plugin.BraceletChance.Value) return;
-            var spots = new List<ValuableVolume>(Object.FindObjectsByType<ValuableVolume>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
-            spots.RemoveAll(s => s.VolumeType > ValuableVolume.Type.Medium);
-            for (int tries = 0; tries < 30 && spots.Count > 0; tries++)
-            {
-                var s = spots[Random.Range(0, spots.Count)];
-                spots.Remove(s);
-                Vector3 at = s.transform.position + Vector3.up * 0.05f;
-                bool taken = false;                                                                  // a valuable's there
-                foreach (var c in Physics.OverlapSphere(at + Vector3.up * 0.1f, 0.2f, ~0, QueryTriggerInteraction.Ignore))
-                    if (c.GetComponentInParent<PhysGrabObject>()) { taken = true; break; }
-                if (taken) continue;
-                REPOLib.Modules.NetworkPrefabs.SpawnNetworkPrefab(prefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
-                Plugin.Log.LogInfo("Luminous Bracelet turned up.");
-                return;
-            }
-        }
-
         // ------------------------------------------------------------------ the bracelet (everyone)
 
         PhysGrabObject grab;
         PhotonView view;
+        ItemToggle toggle;
         Collider[] colliders;
         Renderer[] renderers;
         Light glow;
@@ -114,6 +125,9 @@ namespace LobCorpItems
         {
             grab = GetComponent<PhysGrabObject>();
             view = GetComponent<PhotonView>();
+            toggle = GetComponent<ItemToggle>();
+            var nv = GetComponent<NotValuableObject>();
+            if (nv) nv.hasHealth = false;
             colliders = GetComponentsInChildren<Collider>(true);
             var model = transform.Find("Luminous Bracelet Model");
             renderers = model ? model.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
@@ -129,11 +143,10 @@ namespace LobCorpItems
 
         void Send(string rpc, params object[] args)
         {
-            bool toHost = rpc == nameof(PutOnRPC) || rpc == nameof(TakeOffAskRPC);
+            bool toHost = rpc == nameof(TakeOffAskRPC);
             if (GameManager.Multiplayer() && view) { view.RPC(rpc, toHost ? RpcTarget.MasterClient : RpcTarget.All, args); return; }
             switch (rpc)
             {
-                case nameof(PutOnRPC): PutOnRPC((int)args[0]); break;
                 case nameof(WearRPC): WearRPC((int)args[0]); break;
                 case nameof(TakeOffAskRPC): TakeOffAskRPC(); break;
                 case nameof(DiedRPC): DiedRPC(); break;
@@ -148,12 +161,12 @@ namespace LobCorpItems
             if (!wearer)
             {
                 if (grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
-                if (grab.grabbedLocal && SemiFunc.RunIsLevel() && PlayerAvatar.instance && PlayerAvatar.instance.photonView
-                    && PlayerController.instance && PlayerController.instance.InputDisableTimer <= 0f && SemiFunc.InputDown(InputKey.Interact)
-                    && Time.time - asked > 1f)
+                // [E] while holding it (the item's own use): the host puts it on whoever pressed
+                if (IsHost && toggle && toggle.toggleState)
                 {
-                    asked = Time.time;
-                    Send(nameof(PutOnRPC), PlayerAvatar.instance.photonView.ViewID);
+                    var p = SemiFunc.PlayerAvatarGetFromPhotonID(toggle.playerTogglePhotonID);
+                    toggle.ToggleItem(false);
+                    if (p && !p.isDisabled && p.photonView && SemiFunc.RunIsLevel()) Send(nameof(WearRPC), p.photonView.ViewID);
                 }
                 return;
             }
@@ -165,8 +178,6 @@ namespace LobCorpItems
             if (wearer && wearer.isLocal) Wearing(wearer);
             Shine();
         }
-
-        float asked;
 
         // ------------------------------------------------------------------ the wearer's own game
 
@@ -259,14 +270,6 @@ namespace LobCorpItems
         bool gifted;
 
         // ------------------------------------------------------------------ host: on and off
-
-        [PunRPC]
-        public void PutOnRPC(int playerViewID, PhotonMessageInfo info = default)
-        {
-            if (!IsHost || wearer) return;
-            var p = SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID);
-            if (p && !p.isDisabled && p.photonView) Send(nameof(WearRPC), playerViewID);
-        }
 
         [PunRPC]
         public void TakeOffAskRPC(PhotonMessageInfo info = default)
