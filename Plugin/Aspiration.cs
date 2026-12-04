@@ -8,7 +8,7 @@ namespace LobCorpItems
     ///   T-09-77 The Heart of Aspiration: more grip strength while it's in your inventory.
     ///   Notes from a Crazed Researcher:  more stamina while they're in your inventory.
     /// Each must be kept: let go of one (dropped, thrown, out of both hand and inventory) within 30 s of entering the
-    /// level, or within 30 s of picking it up, and it kills you. Shelved with the health packs (its base).
+    /// level, or within 30 s of picking it up, and it kills you. Shelved with the tools.
     ///
     /// An item in the inventory is put away (it may stop updating), so one ticker checks them all: every game gives the
     /// strength boost to whoever has a heart in their inventory (the host's physics reads every player's grip), and each
@@ -104,7 +104,10 @@ namespace LobCorpItems
             item.description = heart
                 ? "A heart without an owner; it still beats. Keep it in your inventory and it lends you its strength. Never let it go too soon."
                 : "Old notes in a mad researcher's hand. Keep them in your inventory and you'll never tire. Never put them down too soon.";
-            item.itemType = SemiFunc.itemType.healthPack;     // shelved with the health packs
+            // not a health pack: shelved with the tools (the type and size pick the shop's shelf; the health pack it's
+            // built on only lends its grabbing, inventory slot and networking, as SCP-268 does)
+            item.itemType = SemiFunc.itemType.tool;
+            item.itemVolume = SemiFunc.itemVolume.small;
             var value = ScriptableObject.CreateInstance<Value>();
             value.name = "Value - " + display;
             int lo = heart ? Plugin.HeartPriceMin.Value : Plugin.NotesPriceMin.Value, hi = heart ? Plugin.HeartPriceMax.Value : Plugin.NotesPriceMax.Value;
