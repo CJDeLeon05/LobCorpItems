@@ -122,8 +122,8 @@ namespace LobCorpItems
         static bool Alive(PlayerAvatar p) => p && !p.isDisabled && !p.deadSet;
 
         static string hint;
-        /// <summary>"Everyone should be Bald. [E]": the game's own label for a thing you can use, with the player's own key.</summary>
-        static string Hint => hint ??= "Everyone should be Bald. <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+        /// <summary>"Bald is awesome! [E]": the game's own label for a thing you can use, with the player's own key.</summary>
+        static string Hint => hint ??= "Bald is awesome! <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         float calledUntil, nextCall;
 
