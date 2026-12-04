@@ -1,7 +1,7 @@
 - **0.12.0**
     - Test build: We Can Change Anything, loot. A semibot-shaped iron maiden, a little taller than you. Hold it and press [E] to step inside. You won't get out. Each turn of its screws hurts more than the last and makes it worth 1% more; when you die, it spits your head out.
     - Test build: Mirror of Adjustment, loot. Hold it and press [E] to face yourself: your upgrades are shuffled, the same number in all dealt out again at random. Face it twice in a level and you come back with fewer.
-    - Test build: You Must Be Happy, loot. A booth with a screen that says YES or NO. Step inside and the word starts flipping, faster and faster; press [E] or step out to stop it. The longer you waited, the more health, stamina, strength and speed it gives you on YES (or takes on NO) until the level ends. Don't be too happy, and don't use it six times in one level.
+    - Test build: You Must Be Happy, loot. A booth with a screen that says YES or NO. Step inside and the word starts flipping, faster and faster; press [E] or step out to stop it. The longer you waited, the more health, stamina, strength and speed it gives you on YES (or takes on NO) until the level ends. Don't be too happy, and don't use it six times in one level. Any stop counts for at least one upgrade; it tells you how long you lasted.
 - **0.11.1**
     - The Backward Clock is as big as it was in the facility: a little taller than an employee, and heavy (but one person can still lift it).
     - You're Bald... keeps its own hair until it has taken someone's.

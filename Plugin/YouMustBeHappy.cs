@@ -249,8 +249,10 @@ namespace LobCorpItems
             Assets.Play(Assets.LoadSound(yes ? YesSound : NoSound), transform, Plugin.HappyVolume.Value, 15f);
             if (!p) return;
             // Lob Corp: (t² / 6) stat points each, ten to an upgrade here
-            int n = Mathf.FloorToInt(t * t / 60f * Plugin.HappyScale.Value);
-            Buffs.Set(p, yes ? n : -n);
+            // rounded up: any stop counts for something (1 upgrade under ~7.7 s, 2 at 10 s, 7 at 20 s, 15 at 30 s)
+            int n = t <= 0.05f ? 0 : Mathf.CeilToInt(t * t / 60f * Plugin.HappyScale.Value);
+            Plugin.Log.LogInfo($"{DisplayName}: {p.name} stopped it on {(yes ? "YES" : "NO")} after {t:0.0} s: {(yes ? "+" : "-")}{n} each.");
+            Buffs.Set(p, yes ? n : -n, t);
         }
 
         IEnumerator Dim(float after)
@@ -323,7 +325,7 @@ namespace LobCorpItems
 
             /// <summary>Every game: a new answer replaces the old one. n upgrades' worth of each (less if it would take
             /// more than the player has of one).</summary>
-            internal static void Set(PlayerAvatar p, int n)
+            internal static void Set(PlayerAvatar p, int n, float seconds)
             {
                 NewLevel();
                 given.TryGetValue(p, out var old);
@@ -344,9 +346,10 @@ namespace LobCorpItems
 
                 if (!p.isLocal) return;
                 int sum = now.health + now.stamina + now.strength + now.speed;
-                string what = n == 0 ? "It made no difference."
+                string what = $"({seconds:0.0} s) " + (n == 0 ? "It made no difference."
                             : n > 0 ? $"You are happy. Health, stamina, strength and speed +{n} until the level ends."
-                            : $"You are not happy. Health {now.health}, stamina {now.stamina}, strength {now.strength}, speed {now.speed} until the level ends.";
+                            : now.health == 0 && now.stamina == 0 && now.strength == 0 && now.speed == 0 ? "You are not happy, but you had no upgrades for it to take."
+                            : $"You are not happy. Health {now.health}, stamina {now.stamina}, strength {now.strength}, speed {now.speed} until the level ends.");
                 if (sum >= Plugin.HappyDoomAt.Value && Plugin.HappyDoomAt.Value > 0) { doomed = true; what += "\nToo happy."; }
                 else doomed = false;
                 Tell.Local(what, 6f);
