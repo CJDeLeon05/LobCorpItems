@@ -68,7 +68,8 @@ namespace LobCorpItems
         {
             presses = 0;
             if (prefab == null || !SemiFunc.IsMasterClientOrSingleplayer() || !SemiFunc.RunIsLevel()) return;
-            if (Random.value >= Plugin.DtmChance.Value) return;
+            float roll = Random.value;
+            if (roll >= Plugin.DtmChance.Value) { Plugin.Log.LogInfo($"Don't Touch Me isn't in this level (rolled {roll:0.00}, needs under {Plugin.DtmChance.Value:0.00})."); return; }
             var spots = new List<ValuableVolume>(Object.FindObjectsByType<ValuableVolume>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
             spots.RemoveAll(s => s.VolumeType < ValuableVolume.Type.Small || s.VolumeType > ValuableVolume.Type.Big);
             for (int tries = 0; tries < 30 && spots.Count > 0; tries++)
@@ -84,6 +85,49 @@ namespace LobCorpItems
                 Plugin.Log.LogInfo("Don't Touch Me turned up.");
                 return;
             }
+            // no free spot for a valuable: on the floor by a walkway, anywhere but the truck's room
+            var points = LevelGenerator.Instance ? LevelGenerator.Instance.LevelPathPoints : null;
+            if (points != null && points.Count > 0)
+                for (int tries = 0; tries < 60; tries++)
+                {
+                    var lp = points[Random.Range(0, points.Count)];
+                    if (!lp || lp.inStartRoom || lp.Truck || (lp.Room && lp.Room.Truck)) continue;
+                    if (!Floor(lp.transform.position + Random.insideUnitSphere * 1.2f, out var at)) continue;
+                    REPOLib.Modules.NetworkPrefabs.SpawnNetworkPrefab(prefab, at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                    Plugin.Log.LogInfo("Don't Touch Me turned up (by a walkway: no free valuable spot).");
+                    return;
+                }
+            Plugin.Log.LogInfo("Don't Touch Me: nowhere to put it this level.");
+        }
+
+        /// <summary>Bare floor under a spot, with nothing standing there.</summary>
+        static bool Floor(Vector3 near, out Vector3 at)
+        {
+            at = default;
+            if (!Physics.Raycast(near + Vector3.up * 1f, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore) || hit.normal.y < 0.9f) return false;
+            at = hit.point + Vector3.up * 0.05f;
+            foreach (var c in Physics.OverlapSphere(at + Vector3.up * 0.3f, 0.3f, ~0, QueryTriggerInteraction.Ignore)) if (c) return false;
+            return true;
+        }
+
+        /// <summary>Testing (ModTestKit's MISC tab): one on the floor in front of you. Host only.</summary>
+        internal static string SpawnForTest()
+        {
+            if (prefab == null) return "Don't Touch Me isn't registered";
+            if (!SemiFunc.IsMasterClientOrSingleplayer()) return "Only the host can place Don't Touch Me";
+            var me = PlayerAvatar.instance;
+            if (!me) return "Join a level first";
+            Physics.SyncTransforms();
+            var cam = Camera.main ? Camera.main.transform : me.transform;
+            Vector3 f = cam.forward; f.y = 0f; if (f.sqrMagnitude < 1e-4f) f = me.transform.forward; f.Normalize();
+            foreach (float d in new[] { 1.5f, 1f, 2.2f, 0.7f })
+                foreach (float a in new[] { 0f, 25f, -25f, 50f, -50f })
+                    if (Floor(me.transform.position + Quaternion.Euler(0f, a, 0f) * f * d, out var at))
+                    {
+                        REPOLib.Modules.NetworkPrefabs.SpawnNetworkPrefab(prefab, at, Quaternion.LookRotation(-f));
+                        return $"Placed Don't Touch Me {Vector3.Distance(at, me.transform.position):0.0} m away";
+                    }
+            return "No clear floor in front of you for Don't Touch Me";
         }
 
         // ------------------------------------------------------------------ pressing (host)
