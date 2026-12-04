@@ -198,8 +198,11 @@ namespace LobCorpItems
         {
             buttonDown = Time.time + 0.4f;
             Assets.Play(Assets.LoadSound(PressSound), transform, 1f, 15f);
-            var presser = SemiFunc.PlayerAvatarGetFromPhotonID(presserViewID);
-            bool mine = presser && presser == PlayerAvatar.instance;
+            // this player pressed it: in single player there's no one else; otherwise, by our own avatar's view
+            var me = PlayerAvatar.instance;
+            bool mine = me && (!SemiFunc.IsMultiplayer() || (me.photonView && me.photonView.ViewID == presserViewID));
+            var presser = mine ? me : SemiFunc.PlayerAvatarGetFromPhotonID(presserViewID);
+            Plugin.Log.LogInfo($"Don't Touch Me: {(Outcome)outcome} (pressed by {(mine ? "this player" : presser ? presser.playerName : "someone unknown")}).");
             switch ((Outcome)outcome)
             {
                 case Outcome.Crack:
