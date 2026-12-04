@@ -2,7 +2,7 @@
     "name": "LobCorpItems",
     "version_number": "0.12.1",
     "website_url": "",
-    "description": "Abnormalities from Lobotomy Corporation as loot to find in R.E.P.O.",
+    "description": "Adds 4 Lobotomy Corporation abnormalities to the shop and 7 to find in levels, from O-03-03 to D-09-104.",
     "dependencies": [
         "BepInEx-BepInExPack-5.4.2305",
         "Zehs-REPOLib-4.5.1"
