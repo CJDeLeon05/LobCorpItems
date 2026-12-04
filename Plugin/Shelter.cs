@@ -23,6 +23,7 @@ namespace LobCorpItems
         const float DoorW = 1.5f, DoorH = 2.45f, DoorD = 0.2f;
         static readonly Vector3 Origin = new Vector3(0f, 1100f, 0f);       // far above any level
         static Vector3 Arrival => Origin + new Vector3(0f, 0.1f, -3.6f);
+        const float PillarX = 1.9f;                                           // the pillars, either side of the middle (as in the portrait)
         static readonly Vector3 ExitDoorAt = new Vector3(0f, 0f, -5f);       // in the room, on its back wall, facing in
 
         static PrefabRef prefab;
@@ -513,7 +514,7 @@ namespace LobCorpItems
                     var p = v[i]; var a = n.Length > i ? n[i] : Vector3.up;
                     if (pillars)
                     {
-                        var c = new Vector3(p.x < 0f ? -2.6f : 2.6f, 0f, 0.8f);
+                        var c = new Vector3(p.x < 0f ? -PillarX : PillarX, 0f, 0.8f);
                         float ang = Mathf.Atan2(p.x - c.x, -(p.z - c.z));               // the seam round the back, out of sight
                         uv[i] = new Vector2(ang / (2f * Mathf.PI) + 0.5f, -p.y / tile);
                     }
@@ -593,12 +594,12 @@ namespace LobCorpItems
                             Decal.Flat(room, tex, new Vector3(x, Mathf.Min(y, 1.0f), -4.995f), Vector3.forward, size, R(0f, 360f)); break;
                     }
                 }
-                Decal.OnPillar(room, "shelter_blood2", new Vector3(-2.6f, 0f, 0.8f), 0.55f, 120f, 0.9f, 0.3f);
-                Decal.OnPillar(room, "shelter_blood4", new Vector3(2.6f, 0f, 0.8f), 0.55f, -40f, 1.5f, 0.25f);
+                Decal.OnPillar(room, "shelter_blood2", new Vector3(-PillarX, 0f, 0.8f), 0.55f, 120f, 0.9f, 0.3f);
+                Decal.OnPillar(room, "shelter_blood4", new Vector3(PillarX, 0f, 0.8f), 0.55f, -40f, 1.5f, 0.25f);
                 // the pillars, bent round them
-                Decal.OnPillar(room, "shelter_blood0", new Vector3(-2.6f, 0f, 0.8f), 0.55f, -150f, 1.7f, 0.55f);
-                Decal.OnPillar(room, "shelter_blood3", new Vector3(2.6f, 0f, 0.8f), 0.55f, 160f, 2.4f, 0.7f);
-                Decal.OnPillar(room, "shelter_blood1", new Vector3(2.6f, 0f, 0.8f), 0.55f, -120f, 0.45f, 0.5f);
+                Decal.OnPillar(room, "shelter_blood0", new Vector3(-PillarX, 0f, 0.8f), 0.55f, -150f, 1.7f, 0.55f);
+                Decal.OnPillar(room, "shelter_blood3", new Vector3(PillarX, 0f, 0.8f), 0.55f, 160f, 2.4f, 0.7f);
+                Decal.OnPillar(room, "shelter_blood1", new Vector3(PillarX, 0f, 0.8f), 0.55f, -120f, 0.45f, 0.5f);
             }
 
             static UnityEngine.Light Lamp(Vector3 at, Color c, float intensity, float range)

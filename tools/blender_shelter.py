@@ -190,7 +190,7 @@ def wrap_on_pillar(o, cx, cy, R):
         dx = v.co.x - cx; out = (cy - R) - v.co.y          # how far it stands proud of the plane
         a = dx / R; r = R + 0.003 + max(out, 0.0)
         v.co.x = cx + r * math.sin(a); v.co.y = cy - r * math.cos(a)
-for x, label in ((-2.6, "A01"), (2.6, "A02")):
+for x, label in ((-1.9, "A01"), (1.9, "A02")):
     PR = 0.55
     cyl(room, f"pillar{label}", (x, 0.8, H / 2), PR, H, "pillar", "Z", 48); shell["pillars"].append(room.pop())
     cols.append(((x, 0.8, H / 2), (0.9, 0.9, H)))
