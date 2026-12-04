@@ -38,7 +38,7 @@ namespace LobCorpItems
             model.transform.localScale = Vector3.one * Scale;
             Part(model.transform, "Cabinet", Mesh, baseMat, go.layer, 0.35f, Vector3.zero);
             Part(model.transform, "Crank", CrankMesh, baseMat, go.layer, 0.5f, Pivot);
-            var glass = Assets.MakeMaterial(baseMat, DisplayName + " Glass", Assets.LoadPalette(TubeMesh + "_albedo"), 0.85f);
+            var glass = Glass(DisplayName + " Glass", Assets.LoadPalette(TubeMesh + "_albedo"), 0.22f, Color.black);
             for (int i = 0; i < TubeX.Length; i++)
             {
                 var t = Part(model.transform, "Tube " + i, TubeMesh, null, go.layer, 0f, new Vector3(TubeX[i], TubeFoot, 0f));
@@ -103,16 +103,38 @@ namespace LobCorpItems
                 var amber = new Texture2D(4, 4);
                 var px = new Color[16]; for (int k = 0; k < 16; k++) px[k] = new Color(1f, 0.72f, 0.36f);
                 amber.SetPixels(px); amber.Apply();
-                litMat = Assets.MakeMaterial(glassMat, DisplayName + " Lit Glass", amber, 0.9f);
+                litMat = Glass(DisplayName + " Lit Glass", amber, 0.38f, Amber * 0.5f);
             }
             tick = Assets.Loop(Assets.LoadSound(Tick), transform, Plugin.ClockVolume.Value * 0.6f, 8f);
             counter = Random.Range(1000, 10000); counterAt = Time.time;
             Show();
         }
 
+        /// <summary>See-through glass: Unity's Standard shader in Fade mode, optionally glowing.</summary>
+        static Material Glass(string name, Texture2D tex, float alpha, Color glow)
+        {
+            var m = new Material(Shader.Find("Standard")) { name = name, mainTexture = tex };
+            m.color = new Color(1f, 1f, 1f, alpha);
+            m.SetFloat("_Mode", 2f);
+            m.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetInt("_ZWrite", 0);
+            m.DisableKeyword("_ALPHATEST_ON"); m.EnableKeyword("_ALPHABLEND_ON"); m.DisableKeyword("_ALPHAPREMULTIPLY_ON");
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetFloat("_Glossiness", 0.9f); m.SetFloat("_Metallic", 0f);
+            if (glow.maxColorComponent > 0f)
+            {
+                m.EnableKeyword("_EMISSION");
+                m.SetColor("_EmissionColor", glow);
+                m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            }
+            m.renderQueue = 3000;               // before the digits (3100): they show through it
+            return m;
+        }
+
         static Mesh quad;
-        /// <summary>A digit on the outside of a tube's glass (so the lit glass never hides it), sized to the tube,
-        /// facing out of one side of it and reading the right way round from there.</summary>
+        /// <summary>A digit inside a tube, seen through its glass: two back to back, so it reads the right way round
+        /// from either side.</summary>
         MeshRenderer DigitQuad(Transform tube, bool front)
         {
             if (!quad)
@@ -126,9 +148,10 @@ namespace LobCorpItems
             var mf = tube.GetComponent<MeshFilter>();
             var b = mf && mf.sharedMesh ? mf.sharedMesh.bounds : new Bounds(new Vector3(0f, 0.08f, 0f), new Vector3(0.1f, 0.2f, 0.1f));
             float w = b.size.x * 0.6f, h = w * 1.4f;
+            const float midY = 0.072f;          // the middle of the tube's straight glass (tools/blender_backwardclock.py)
             var g = new GameObject("Digit") { layer = tube.gameObject.layer };
             g.transform.SetParent(tube, false);
-            g.transform.localPosition = new Vector3(b.center.x, b.center.y, front ? b.max.z + 0.003f : b.min.z - 0.003f);
+            g.transform.localPosition = new Vector3(b.center.x, midY, front ? 0.002f : -0.002f);   // inside, back to back
             g.transform.localRotation = front ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f);
             g.transform.localScale = new Vector3(w, h, 1f);
             g.AddComponent<MeshFilter>().sharedMesh = quad;
