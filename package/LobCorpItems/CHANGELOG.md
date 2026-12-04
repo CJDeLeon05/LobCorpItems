@@ -1,4 +1,5 @@
 - **0.12.3**
+    - You Must Be Happy: YES glows blue on its screen, as in Lob Corp (NO stays red), and so does its light.
     - One Sin's halo is 30% fainter, easier to see through.
     - Backward Clock: as in Lob Corp, each tube it lights catches a digit of the time then (HH:MM, the host's clock); winding back, that time runs backwards.
     - Backward Clock: four cranks light its four tubes; it winds back on the fifth (was the fourth).

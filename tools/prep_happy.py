@@ -4,7 +4,7 @@
     python tools/prep_happy.py
 
   docs/ref/happy_panel.png   the riveted panel round its screen, the screen blanked (the game draws the words)
-  assets/happy_yes.png       "YES" and "NO" as the portrait letters them: blocky dark capitals, glowing red
+  assets/happy_yes.png       "YES" and "NO" as the game shows them: blocky dark capitals, YES glowing blue, NO red
   assets/happy_no.png
   assets/happy_start.adpcm   it starts                    ("Youmust_Start")
   assets/happy_change.adpcm  the answer changes           ("Youmust_Change")
@@ -36,7 +36,7 @@ GLYPH = {
     "N": ["XX..X", "XX..X", "X.X.X", "X.X.X", "X..XX", "X..XX", "X...X"],
     "O": [".XXX.", "X...X", "X...X", "X...X", "X...X", "X...X", ".XXX."],
 }
-def word(text, W=512, H=256, cell=22):
+def word(text, haze, edge, W=512, H=256, cell=22):
     w = len(text) * 6 * cell - cell; h = 7 * cell
     x0, y0 = (W - w) // 2, (H - h) // 2
     shape = Image.new("L", (W, H), 0); ds = ImageDraw.Draw(shape)
@@ -49,12 +49,12 @@ def word(text, W=512, H=256, cell=22):
     glow = shape.filter(ImageFilter.MaxFilter(9)).filter(ImageFilter.GaussianBlur(14))
     rim = shape.filter(ImageFilter.MaxFilter(7))
     out = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    out.paste((240, 30, 30, 255), (0, 0), glow.point(lambda v: min(255, v * 2)))     # the red haze
-    out.paste((255, 40, 36, 255), (0, 0), rim)                                       # the bright edge
+    out.paste(haze + (255,), (0, 0), glow.point(lambda v: min(255, v * 2)))          # the haze
+    out.paste(edge + (255,), (0, 0), rim)                                            # the bright edge
     out.paste((26, 22, 22, 255), (0, 0), shape)                                      # the dark letters
     return out
-word("YES").save(os.path.join(ASSETS, "happy_yes.png"))
-word("NO").save(os.path.join(ASSETS, "happy_no.png"))
+word("YES", (30, 80, 250), (40, 110, 255)).save(os.path.join(ASSETS, "happy_yes.png"))
+word("NO", (240, 30, 30), (255, 40, 36)).save(os.path.join(ASSETS, "happy_no.png"))
 
 SR = 24000
 def load(name):

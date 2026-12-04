@@ -253,7 +253,7 @@ def clock_parts():
     return objs
 
 def happy_parts():
-    """You Must Be Happy as the game builds it (Plugin/YouMustBeHappy.cs): its screen saying YES, and its red glow"""
+    """You Must Be Happy as the game builds it (Plugin/YouMustBeHappy.cs): its screen saying YES, and its blue glow"""
     objs = [read_mesh("happy", "happy_albedo")]
     w, h = 0.496 / 2, 0.30 / 2
     c = unity(0, 2.181, -0.516 - 0.004)                  # on the glass, a hair in front of it
@@ -270,7 +270,7 @@ def happy_parts():
     me.materials.append(m)
     g = link(bpy.data.objects.new("screen", me)); g.location = c; objs.append(g)
     lg = link(bpy.data.objects.new("glow", bpy.data.lights.new("glow", "POINT")))
-    lg.data.energy = 6; lg.data.color = (1.0, 0.15, 0.12); lg.data.shadow_soft_size = 0.05
+    lg.data.energy = 6; lg.data.color = (0.2, 0.45, 1.0); lg.data.shadow_soft_size = 0.05
     lg.location = unity(0, 2.181, -0.516 - 0.35); objs.append(lg)
     return objs
 

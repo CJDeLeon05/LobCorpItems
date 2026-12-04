@@ -174,7 +174,7 @@ namespace LobCorpItems
         void Show(bool yes)
         {
             if (screen) { screen.sharedMaterial = Fx.Mat(yes ? Yes : No); screen.enabled = true; }
-            if (glow) glow.enabled = true;
+            if (glow) { glow.color = yes ? new Color(0.2f, 0.45f, 1f) : new Color(1f, 0.15f, 0.12f); glow.enabled = true; }   // blue on YES, red on NO
         }
 
         void StopShowing()
