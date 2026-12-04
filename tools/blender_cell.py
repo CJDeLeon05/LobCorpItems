@@ -17,7 +17,7 @@ os.makedirs(OUT, exist_ok=True)
 
 # item: (source, roots or meshes, height it is shown at (m), in a pod?, cell number, extra)
 ITEMS = {
-    "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75, "turn": 180}),
+    "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75, "turn": 215, "halo": 0.39}),
     "redshoes": ("redshoes.blend", ["RedShoe"], 0.5, False, "08", {"pair": True}),
     "theresia": ("theresia.blend", ["Theresia", "TheresiaDancer"], 0.8, True, "09", {}),
     "bald":     ("mesh", [("bald", "bald_notbald")], 0.85, False, "11", {"lift": 0.55}),
@@ -244,6 +244,31 @@ def place(top, lo, hi, height, z0, stand=False):
     top.location = Vector((-c.x * s, -c.y * s, z0 - lo.z * s))
     return s
 
+def halo(c, height):
+    """One Sin's halo as the game shows it (Plugin/OneSin.cs): golden rings swelling out from his middle, one a second,
+    each living 6 s; here the inner ones caught at once, facing us, and the warm light they throw"""
+    lerp = lambda keys, t: next(a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]) for a, b in zip(keys, keys[1:]) if t <= b[0])
+    full = 2.6 * height / 1.093                       # the game: 2.6 x Size, the model 1.093 x Size tall
+    img = bpy.data.images.load(os.path.join(ASSETS, "onesin_halo.png"))
+    for k in range(3):                               # the three youngest: the older, wider ones only wash the room out here
+        t = (k + 0.5) / 6
+        d = full * lerp([(0, 0), (0.48, 0.73), (1, 1)], t); a = 0.38 * lerp([(0, 1), (0.29, 1), (0.66, 0.69), (0.98, 0), (1, 0)], t)
+        me = bpy.data.meshes.new("halo"); r = d / 2
+        me.from_pydata([(-r, 0, -r), (r, 0, -r), (r, 0, r), (-r, 0, r)], [], [(0, 1, 2, 3)])
+        uv = me.uv_layers.new(name="UVMap")
+        for li, q in zip(range(4), ((0, 0), (1, 0), (1, 1), (0, 1))): uv.data[li].uv = q
+        m = bpy.data.materials.new("halo"); m.use_nodes = True; nt = m.node_tree; nt.nodes.clear()
+        tx = nt.nodes.new("ShaderNodeTexImage"); tx.image = img
+        em = nt.nodes.new("ShaderNodeEmission"); em.inputs["Strength"].default_value = 1.8
+        mul = nt.nodes.new("ShaderNodeMath"); mul.operation = "MULTIPLY"; mul.inputs[1].default_value = a
+        tr = nt.nodes.new("ShaderNodeBsdfTransparent"); mix = nt.nodes.new("ShaderNodeMixShader"); add = nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(tx.outputs["Color"], em.inputs["Color"]); nt.links.new(tx.outputs["Alpha"], mul.inputs[0]); nt.links.new(mul.outputs[0], mix.inputs[0])
+        nt.links.new(tr.outputs[0], mix.inputs[1]); nt.links.new(em.outputs[0], mix.inputs[2]); nt.links.new(mix.outputs[0], add.inputs[0])
+        m.surface_render_method = "BLENDED"; me.materials.append(m)
+        o = link(bpy.data.objects.new("halo", me)); o.location = c + Vector((0, 0.05 + 0.01 * k, 0))
+    l = link(bpy.data.objects.new("halo light", bpy.data.lights.new("halo light", "POINT")))
+    l.data.energy = 15; l.data.color = (1.0, 0.92, 0.5); l.data.shadow_soft_size = 0.3; l.location = c + Vector((0, -0.2, 0))
+
 # ---------------------------------------------------------------- render
 def render(name):
     reset()
@@ -266,6 +291,7 @@ def render(name):
         w_ = (hi.x - lo.x) * top.scale.x
         top.location.x -= w_ * 0.6; twin.location.x += w_ * 0.6
         top.rotation_euler.z = math.radians(10); twin.rotation_euler.z = math.radians(-6)
+    if extra.get("halo") is not None: halo(Vector((0, 0, z0 + height * extra["halo"])), height)
     # REPO's light: a dim, warm room, one ceiling lamp, and the player's flashlight on the abnormality
     w = bpy.data.worlds.new("w"); sc.world = w; w.use_nodes = True
     w.node_tree.nodes["Background"].inputs[0].default_value = (0.05, 0.045, 0.04, 1); w.node_tree.nodes["Background"].inputs[1].default_value = 1.0
