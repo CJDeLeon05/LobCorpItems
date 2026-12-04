@@ -11,7 +11,8 @@ namespace LobCorpItems
     /// then on its own, outside the level's valuables. Grabbing it presses the button. Things that shouldn't happen,
     /// happen, and the more it's pressed in a level the worse they can get: each press picks at random among all the
     /// outcomes its count has reached, never the same as the press before.
-    ///   1st press on:  the presser's screen cracks, for the rest of the level (again: it cracks further)
+    ///   1st press on:  the presser's screen cracks, for the rest of the level (again: it cracks further); or their
+    ///                  arms come off (as SCP-330 takes them in SCP Items), till they die and are revived
     ///   2nd press on:  or the presser drops dead, or it explodes
     ///   3rd press on:  or a blast goes off everywhere at once: on every player, every monster and all round the level
     ///   4th press on:  or everything freezes, the screen tears, and the host's game closes
@@ -24,8 +25,8 @@ namespace LobCorpItems
         const string Mesh = "dtm", ButtonMesh = "dtm_button", Albedo = "dtm_albedo";
         const string PressSound = "dtm_press", CrackSound = "dtm_crack", CrashSound = "dtm_crash", CrackTex = "dtm_crack", CrashTex = "dtm_crash";
         const float BoxW = 0.28f, BoxH = 0.29f, ButtonH = 0.05f;
-        enum Outcome { Crack, Die, Explode, Blast, Crash }
-        static readonly int[] Tier = { 1, 2, 2, 3, 4 };            // the press an outcome becomes possible on
+        enum Outcome { Crack, Die, Explode, Blast, Crash, Limbs }
+        static readonly int[] Tier = { 1, 2, 2, 3, 4, 1 };            // the press an outcome becomes possible on
 
         static PrefabRef prefab;
 
@@ -210,6 +211,10 @@ namespace LobCorpItems
             {
                 case Outcome.Crack:
                     if (mine) { Overlay.Crack(); Assets.Play(Assets.LoadSound(CrackSound), CameraT, 1f, 5f); Tell.Local("Oh no, don't do that."); }
+                    break;
+                case Outcome.Limbs:
+                    if (presser) Limbs.Sever(presser);
+                    if (mine) Tell.Local("Your arms come off.");
                     break;
                 case Outcome.Die:
                     if (mine) { Tell.Local("We told you not to touch it."); presser.PlayerDeath(-1); }

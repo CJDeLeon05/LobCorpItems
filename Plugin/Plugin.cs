@@ -201,6 +201,7 @@ namespace LobCorpItems
             Try("The Red Shoes", RedShoes.BuildAndRegister);
             Try("Theresia", Theresia.BuildAndRegister);
             Try("You're Bald...", Bald.BuildAndRegister);
+            Try("Severed arms", Limbs.BuildAndRegister);
             Try("Don't Touch Me", DontTouchMe.BuildAndRegister);
             Try("Flesh Idol", FleshIdol.BuildAndRegister);
             Try("Backward Clock", BackwardClock.BuildAndRegister);

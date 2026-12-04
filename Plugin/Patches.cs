@@ -24,6 +24,16 @@ namespace LobCorpItems
             try { DontTouchMe.LevelReady(); }
             catch (System.Exception e) { Plugin.Log.LogError("Don't Touch Me: " + e); }
         }
+
+        /// <summary>No hands (Don't Touch Me took them): no "you can grab this" or "you can climb this" crosshair.</summary>
+        [HarmonyPatch(typeof(Aim), nameof(Aim.SetState))]
+        [HarmonyPrefix]
+        static void NoGrabHintWithoutHands(ref Aim.State _state)
+        {
+            if ((_state == Aim.State.Grabbable || _state == Aim.State.Climbable || _state == Aim.State.Grab || _state == Aim.State.PushPull || _state == Aim.State.Rotate)
+                && Limbs.LocalHandless)
+                _state = Aim.State.Default;
+        }
     }
 
     /// <summary>A short message on this player's screen, in the game's item text box, kept up for a few seconds.</summary>
