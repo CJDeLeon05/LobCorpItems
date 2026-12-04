@@ -17,7 +17,7 @@ os.makedirs(OUT, exist_ok=True)
 
 # item: (source, roots or meshes, height it is shown at (m), in a pod?, cell number, extra)
 ITEMS = {
-    "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75}),
+    "onesin":   ("onesin.blend", ["OneSin"], 1.25, False, "03", {"lift": 0.75, "turn": 180}),
     "redshoes": ("redshoes.blend", ["RedShoe"], 0.5, False, "08", {"pair": True}),
     "theresia": ("theresia.blend", ["Theresia", "TheresiaDancer"], 0.8, True, "09", {}),
     "bald":     ("mesh", [("bald", "bald_notbald")], 0.85, False, "11", {"lift": 0.55}),
