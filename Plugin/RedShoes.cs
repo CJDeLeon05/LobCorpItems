@@ -179,7 +179,10 @@ namespace LobCorpItems
             var cam = CameraUtils.Instance ? CameraUtils.Instance.MainCamera : Camera.main;
             if (!me || me.isDisabled || !me.photonView || !cam) return;
             Vector3 target = grab.centerPoint, from = cam.transform.position, d = target - from;
-            if (d.magnitude > Plugin.ShoesSightRange.Value || !SemiFunc.OnScreen(target, 0f, 0f)) return;
+            if (d.magnitude > Plugin.ShoesSightRange.Value) return;
+            // In front of the camera and inside the picture (the game's OnScreen also passes things behind you).
+            Vector3 vp = cam.WorldToViewportPoint(target);
+            if (vp.z <= 0f || vp.x < 0.05f || vp.x > 0.95f || vp.y < 0.05f || vp.y > 0.95f) return;
             foreach (var hit in Physics.RaycastAll(from, d, d.magnitude, SemiFunc.LayerMaskGetVisionObstruct(), QueryTriggerInteraction.Ignore))
             {
                 if (hit.transform.IsChildOf(transform)) continue;                       // the shoes themselves
