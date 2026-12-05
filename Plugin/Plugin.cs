@@ -25,7 +25,7 @@ namespace LobCorpItems
         // ---- O-04-08 The Red Shoes ----------------------------------------------------------------
         internal static ConfigEntry<bool> ShoesSpawn;
         internal static ConfigEntry<int> ShoesValueMin, ShoesValueMax;
-        internal static ConfigEntry<float> ShoesFit, ShoesDelayMin, ShoesDelayMax, ShoesSightRange, ShoesMutterMin, ShoesMutterMax;
+        internal static ConfigEntry<float> ShoesFit, ShoesDelayMin, ShoesDelayMax, ShoesSightRange, ShoesHoldSeconds, ShoesMutterMin, ShoesMutterMax;
 
         // ---- T-09-09 Theresia ---------------------------------------------------------------------
         internal static ConfigEntry<bool> TheresiaSpawns;
@@ -94,6 +94,7 @@ namespace LobCorpItems
             ShoesDelayMin = Config.Bind(r, "ChooseAfterMin", 60f, "Seconds after someone first sees them before they choose a wearer: at least this...");
             ShoesDelayMax = Config.Bind(r, "ChooseAfterMax", 150f, "...and at most this.");
             ShoesSightRange = Config.Bind(r, "SightRange", 15f, "How far away a player can be and still count as having seen them (metres).");
+            ShoesHoldSeconds = Config.Bind(r, "HoldSeconds", 20f, "Hold them this many seconds without letting go and they go on your feet (0 = never).");
             ShoesMutterMin = Config.Bind(r, "SpeakEveryMin", 45f, "While wearing them, the wearer says something every this many seconds at least...");
             ShoesMutterMax = Config.Bind(r, "SpeakEveryMax", 90f, "...and at most this.");
             ShoesFit = Config.Bind(r, "FitOnFoot", 1.15f, "How big the worn shoes are against the player's foot (1 = the foot's own size).");

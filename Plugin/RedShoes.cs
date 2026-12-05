@@ -149,7 +149,9 @@ namespace LobCorpItems
                 if (grab.grabbedLocal && SemiFunc.RunIsLevel() && PlayerAvatar.instance && PlayerAvatar.instance.photonView
                     && PlayerController.instance && PlayerController.instance.InputDisableTimer <= 0f && SemiFunc.InputDown(InputKey.Interact))
                     Send(nameof(PutOnRPC), PlayerAvatar.instance.photonView.ViewID);
-                if (!SemiFunc.RunIsLevel() || Secured) return;   // in a cart or the extraction point: they stay put
+                if (!SemiFunc.RunIsLevel()) return;
+                if (IsHost) HeldTooLong();
+                if (Secured) return;                              // in a cart or the extraction point: they stay put
                 Look();
                 if (IsHost) Choose();
                 return;
@@ -170,6 +172,19 @@ namespace LobCorpItems
 
         bool Secured => grab.impactDetector && grab.impactDetector.inCart
             || grab.roomVolumeCheck && (grab.roomVolumeCheck.inExtractionPoint || grab.roomVolumeCheck.inTruck);
+
+        /// <summary>Host: hold them long enough without letting go and they go on your feet.</summary>
+        void HeldTooLong()
+        {
+            var holder = grab.playerGrabbing.Count > 0 && grab.playerGrabbing[0] ? grab.playerGrabbing[0].playerAvatar : null;
+            if (!holder || holder != heldBy) { heldBy = holder; heldFor = 0f; return; }
+            float limit = Plugin.ShoesHoldSeconds.Value;
+            if (limit <= 0f || (heldFor += Time.deltaTime) < limit) return;
+            heldBy = null; heldFor = 0f;
+            if (!holder.isDisabled && holder.photonView) Send(nameof(WearRPC), holder.photonView.ViewID);
+        }
+        PlayerAvatar heldBy;
+        float heldFor;
 
         static float NextMutter() => Random.Range(Plugin.ShoesMutterMin.Value, Mathf.Max(Plugin.ShoesMutterMin.Value, Plugin.ShoesMutterMax.Value));
 
