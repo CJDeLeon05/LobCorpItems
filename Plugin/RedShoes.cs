@@ -149,7 +149,7 @@ namespace LobCorpItems
                 if (grab.grabbedLocal && SemiFunc.RunIsLevel() && PlayerAvatar.instance && PlayerAvatar.instance.photonView
                     && PlayerController.instance && PlayerController.instance.InputDisableTimer <= 0f && SemiFunc.InputDown(InputKey.Interact))
                     Send(nameof(PutOnRPC), PlayerAvatar.instance.photonView.ViewID);
-                if (!SemiFunc.RunIsLevel()) return;
+                if (!SemiFunc.RunIsLevel() || Secured) return;   // in a cart or the extraction point: they stay put
                 Look();
                 if (IsHost) Choose();
                 return;
@@ -167,6 +167,9 @@ namespace LobCorpItems
                 wearer.ChatMessageSend(Wearing[Random.Range(0, Wearing.Length)], "en-US");
             }
         }
+
+        bool Secured => grab.impactDetector && grab.impactDetector.inCart
+            || grab.roomVolumeCheck && (grab.roomVolumeCheck.inExtractionPoint || grab.roomVolumeCheck.inTruck);
 
         static float NextMutter() => Random.Range(Plugin.ShoesMutterMin.Value, Mathf.Max(Plugin.ShoesMutterMin.Value, Plugin.ShoesMutterMax.Value));
 
