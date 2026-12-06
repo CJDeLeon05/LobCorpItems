@@ -125,7 +125,7 @@ namespace LobCorpItems
         }
 
         /// <summary>After the third bird's picture, Apocalypse Bird's own; then nothing for a moment; then its cry across
-        /// the whole level as the ground shakes; then the slam.</summary>
+        /// the whole level, twice, as the ground shakes; then the slam.</summary>
         static IEnumerator Apocalypse(string at)
         {
             float hold = Mathf.Max(0.5f, Plugin.EggPopupSeconds.Value);
@@ -136,13 +136,17 @@ namespace LobCorpItems
             yield return new WaitForSeconds(Mathf.Max(0f, Plugin.EggSilence.Value));    // silence
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             float vol = Plugin.EggVolume.Value;
-            var cry = Assets.LoadSound(Scream);
-            Story.Play2D(Scream, vol);
-            for (float t = 0f; t < cry.length; t += 0.1f)
+            // it cries out twice, the ground shaking harder all the while
+            float cry = Assets.LoadSound(Scream).length, all = cry * 2f;
+            for (int n = 0; n < 2; n++)
             {
-                if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
-                if (GameDirector.instance && GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(Mathf.Lerp(2f, 9f, t / cry.length), 0.25f);
-                yield return new WaitForSeconds(0.1f);
+                Story.Play2D(Scream, vol);
+                for (float t = 0f; t < cry; t += 0.1f)
+                {
+                    if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
+                    if (GameDirector.instance && GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(Mathf.Lerp(2f, 9f, (n * cry + t) / all), 0.25f);
+                    yield return new WaitForSeconds(0.1f);
+                }
             }
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             Story.Play2D(Slam, vol);

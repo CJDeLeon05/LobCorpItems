@@ -3,7 +3,7 @@
     python tools/prep_egg_sfx.py
 
   assets/egg_scream.adpcm   Apocalypse Bird's cry, heard across the level   ("BossBird_Birth")
-  assets/egg_slam.adpcm     the slam that ends it                           ("BossBird_laser_Boom")
+  assets/egg_slam.adpcm     the slam that ends it                           ("BossBird_Attack1_Down")
 """
 import os, subprocess, sys, wave
 import numpy as np
@@ -27,4 +27,4 @@ def write(name, x, peak=0.9):
     subprocess.run([sys.executable, os.path.join(HERE, "pcm_to_adpcm.py"), pcm], check=True)
 
 write("egg_scream", load("BossBird_Birth"))
-write("egg_slam", load("BossBird_laser_Boom"))
+write("egg_slam", load("BossBird_Attack1_Down"))
