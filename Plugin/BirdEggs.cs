@@ -133,8 +133,11 @@ namespace LobCorpItems
 
         /// <summary>After the third bird's picture, Apocalypse Bird's own, with its cry; then
         /// nothing for a moment; then its cry again as the ground shakes; then the slam.</summary>
+        static float rumbleCap = -1f;     // the game's own cap on the rumble, while the build-up lifts it
+
         static IEnumerator Apocalypse(string at)
         {
+            rumbleCap = -1f;
             // after every bird's picture still waiting its turn; it cries out as its own appears
             Story.Show("egg_boss_popup", Plugin.EggBeastSeconds.Value, () => Story.Play2D(Scream, Plugin.EggVolume.Value));
             yield return null;
@@ -148,7 +151,16 @@ namespace LobCorpItems
             for (float t = 0f; t < cry; t += 0.1f)
             {
                 if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
-                if (GameDirector.instance && GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(Mathf.Lerp(2f, 9f, t / cry), 0.25f);
+                var rumble = GameDirector.instance ? GameDirector.instance.CameraShake : null;
+                if (rumble)
+                {
+                    // building past the game's own cap (which would hold it at a mild wobble)
+                    if (rumbleCap < 0f) { rumbleCap = rumble.StrengthMax; Plugin.Log.LogInfo($"Build-up shake up to {rumbleCap * Plugin.EggBuildUp.Value:0.#} (the game's cap is {rumbleCap:0.#})."); }
+                    float want = rumbleCap * Mathf.Lerp(0.15f, Mathf.Max(0.15f, Plugin.EggBuildUp.Value), t / cry) * (GameplayManager.instance ? GameplayManager.instance.cameraShake : 1f);
+                    rumble.StrengthMax = Mathf.Max(rumbleCap, want);
+                    rumble.Strength = Mathf.Max(rumble.Strength, want);
+                    rumble.StrengthLossDelay = 0.25f;
+                }
                 yield return new WaitForSeconds(0.1f);
             }
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
@@ -175,13 +187,13 @@ namespace LobCorpItems
         {
             var gd = GameDirector.instance;
             var rumble = gd.CameraShake; var hit = gd.CameraImpact;
-            if (rumble) { rumble.Strength = 0f; rumble.StrengthLossDelay = 0f; }
+            if (rumble) { rumble.Strength = 0f; rumble.StrengthLossDelay = 0f; if (rumbleCap > 0f) rumble.StrengthMax = rumbleCap; }
             if (!hit) yield break;
             float cap = hit.StrengthMax;
-            float big = cap * Mathf.Max(1f, Plugin.EggSlamShake.Value) * (GameplayManager.instance ? GameplayManager.instance.cameraShake : 1f);
+            float big = cap * Mathf.Max(1f, Plugin.EggSlamJolt.Value) * (GameplayManager.instance ? GameplayManager.instance.cameraShake : 1f);
             Plugin.Log.LogInfo($"Slam shake: {big:0.#} (the game's cap is {cap:0.#}).");
             hit.StrengthMax = Mathf.Max(cap, big);
-            const float fade = 0.8f;
+            const float fade = 1.2f;
             for (float t = 0f; t < fade && hit; t += Time.deltaTime)
             {
                 float k = 1f - t / fade;
@@ -254,6 +266,7 @@ namespace LobCorpItems
             {
                 var s = Instance;
                 s.queue.Enqueue((tex, seconds, onShown));
+                Plugin.Log.LogInfo($"Story: {tex} queued ({s.queue.Count} waiting, {(s.showing != null ? "one up" : "none up")}) at {Time.realtimeSinceStartup:0.00}s.");
                 if (s.showing == null) s.showing = s.StartCoroutine(s.Run());
             }
 
@@ -270,6 +283,7 @@ namespace LobCorpItems
                     // from wherever it is now: one picture straight after another doesn't blink
                     for (float f = alpha * In; f < In; f += Time.unscaledDeltaTime) { Fade(f / In); yield return null; }
                     Fade(1f);
+                    Plugin.Log.LogInfo($"Story: showing {tex} ({queue.Count} waiting) at {Time.realtimeSinceStartup:0.00}s.");
                     try { onShown?.Invoke(); } catch (System.Exception e) { Plugin.Log.LogWarning(e); }
                     yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, seconds));
                     if (queue.Count > 0) continue;
