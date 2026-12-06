@@ -31,6 +31,7 @@ ITEMS = {
     "maiden":   ("mesh", [("maiden_left", "maiden_albedo"), ("maiden_right", "maiden_albedo")], 1.8, False, "85", {"turn": 180}),   # its game size
     "mirror":   ("mesh", [("mirror", "mirror_albedo")], 1.69, False, "81", {"turn": 180}),
     "happy":    ("happy", None, 2.38, False, "94", {"turn": 180}),
+    "eggs":     ("eggs", None, 0.55, False, "", {"cam": ((0.1, -2.3, 1.05), (0.0, 0.25, 0.22))}),   # the three in their nests, twice their game size
 }
 
 argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else ["heart"]
@@ -274,11 +275,45 @@ def happy_parts():
     lg.location = unity(0, 2.042, -0.596 - 0.35); objs.append(lg)
     return objs
 
+def egg_nests():
+    """Apocalypse Bird's three eggs, each in its own nest of black twigs (as in Lob Corp, where each sits in a dark,
+    shaggy nest), close together"""
+    import random
+    twig = mat("nest", (24, 20, 18), 0.95)
+    objs = []
+    for k, (n, (x, y, turn)) in enumerate(zip(("big", "long", "small"), ((-0.36, 0.0, 14), (0.0, 0.22, 0), (0.36, -0.02, -14)))):
+        rnd = random.Random(k + 7)
+        parts = []
+        bpy.ops.mesh.primitive_cylinder_add(radius=0.11, depth=0.02, vertices=24, location=(x, y, 0.01))   # its floor
+        parts.append(bpy.context.active_object)
+        for i in range(140):
+            a = rnd.uniform(0, 2 * math.pi)
+            r = rnd.uniform(0.1, 0.17); h = rnd.uniform(0.01, 0.075) * (0.6 + 0.4 * (r - 0.1) / 0.07)
+            L = rnd.uniform(0.09, 0.16)
+            bpy.ops.mesh.primitive_cylinder_add(radius=rnd.uniform(0.003, 0.006), depth=L, vertices=5,
+                                                location=(x + r * math.cos(a), y + r * math.sin(a), h))
+            t = bpy.context.active_object
+            # laid round the ring, give or take, tipped up or down a little
+            t.rotation_euler = (math.pi / 2 + rnd.uniform(-0.35, 0.35), 0, a + rnd.uniform(-0.45, 0.45))
+            parts.append(t)
+        bpy.ops.object.select_all(action="DESELECT")
+        for o in parts: o.select_set(True)
+        bpy.context.view_layer.objects.active = parts[0]
+        bpy.ops.object.join()
+        nest = bpy.context.active_object; nest.name = "nest_" + n
+        nest.data.materials.clear(); nest.data.materials.append(twig)
+        egg = read_mesh("egg_" + n, "egg_" + n + "_albedo")
+        egg.location = (x, y, 0.02); egg.rotation_euler.z = math.radians(turn)
+        objs += [nest, egg]
+    return objs
+
 def load_item(src, roots):
     if src == "clock":
         objs = clock_parts()
     elif src == "happy":
         objs = happy_parts()
+    elif src == "eggs":
+        objs = egg_nests()
     elif src == "mesh":
         objs = [read_mesh(n, a) for n, a in roots]
     else:

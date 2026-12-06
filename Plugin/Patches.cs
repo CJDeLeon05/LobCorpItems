@@ -16,13 +16,24 @@ namespace LobCorpItems
             return now == null || message == now;
         }
 
-        /// <summary>A level is ready: Don't Touch Me may turn up.</summary>
+        /// <summary>A level is ready: Don't Touch Me and the bird eggs may turn up.</summary>
         [HarmonyPatch(typeof(LevelGenerator), "GenerateDoneApply")]
         [HarmonyPostfix]
         static void LevelReady()
         {
             try { DontTouchMe.LevelReady(); }
             catch (System.Exception e) { Plugin.Log.LogError("Don't Touch Me: " + e); }
+            try { BirdEgg.LevelReady(); }
+            catch (System.Exception e) { Plugin.Log.LogError("Bird eggs: " + e); }
+        }
+
+        /// <summary>A valuable broke (on every game: the host sends this to all). One of the bird eggs?</summary>
+        [HarmonyPatch(typeof(PhysGrabObjectImpactDetector), nameof(PhysGrabObjectImpactDetector.DestroyObjectRPC))]
+        [HarmonyPostfix]
+        static void Broke(PhysGrabObjectImpactDetector __instance)
+        {
+            try { var egg = __instance ? __instance.GetComponent<BirdEgg>() : null; if (egg) BirdEgg.Broke(egg); }
+            catch (System.Exception e) { Plugin.Log.LogError("Bird eggs: " + e); }
         }
 
         /// <summary>No hands (Don't Touch Me took them): no "you can grab this" or "you can climb this" crosshair.</summary>

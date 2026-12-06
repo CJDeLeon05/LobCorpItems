@@ -147,7 +147,7 @@ namespace LobCorpItems
         }
 
         static AudioMixerGroup mixer;
-        static AudioMixerGroup Mixer
+        internal static AudioMixerGroup Mixer
         {
             get
             {

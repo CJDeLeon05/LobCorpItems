@@ -36,6 +36,8 @@ namespace LobCorpItems
         internal static ConfigEntry<float> BaldRange, BaldSeconds, BaldHover, BaldVolume;
         // ---- O-05-47 Don't Touch Me ---------------------------------------------------------------
         internal static ConfigEntry<float> DtmChance;
+        internal static ConfigEntry<float> EggChance, EggPopupSeconds, EggSilence, EggVolume;
+        internal static ConfigEntry<int> EggValueMin, EggValueMax;
         internal static ConfigEntry<int> DtmBlastSpots, DtmBlastDamage;
         // ---- T-09-79 Flesh Idol --------------------------------------------------------------------
         internal static ConfigEntry<bool> IdolSpawns;
@@ -197,6 +199,14 @@ namespace LobCorpItems
             HappyDoomUses = Config.Bind(hy, "TooHappyAt", 3, "Use it this many times in one level and you're too happy: the next level takes you a few seconds in. 0: never.");
             HappyVolume = Config.Bind(hy, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
+            const string eg = "Apocalypse Bird's Eggs";
+            EggChance = Config.Bind(eg, "ChancePerLevel", 0.15f, new ConfigDescription("Chance a level has the three eggs (it has all three or none).", new AcceptableValueRange<float>(0f, 1f)));
+            EggValueMin = Config.Bind(eg, "ValueMin", 1000, "Lowest value of each egg. Takes effect after a restart.");
+            EggValueMax = Config.Bind(eg, "ValueMax", 2000, "Highest value of each egg. Takes effect after a restart.");
+            EggPopupSeconds = Config.Bind(eg, "PictureSeconds", 6f, "How long a bird's picture stays on screen when its egg breaks.");
+            EggSilence = Config.Bind(eg, "SilenceSeconds", 2f, "After Apocalypse Bird's picture clears: seconds of quiet before its cry.");
+            EggVolume = Config.Bind(eg, "Volume", 1f, new ConfigDescription("Loudness of Apocalypse Bird.", new AcceptableValueRange<float>(0f, 2f)));
+
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -212,6 +222,7 @@ namespace LobCorpItems
             Try("We Can Change Anything", WeCanChangeAnything.BuildAndRegister);
             Try("Mirror of Adjustment", MirrorOfAdjustment.BuildAndRegister);
             Try("You Must Be Happy", YouMustBeHappy.BuildAndRegister);
+            Try("Apocalypse Bird's eggs", BirdEgg.BuildAndRegister);
         }
 
         static void Try(string what, System.Action build)

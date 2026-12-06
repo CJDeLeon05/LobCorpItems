@@ -1,0 +1,258 @@
+using System.Collections;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace LobCorpItems
+{
+    /// <summary>
+    /// The three eggs of Apocalypse Bird (Lobotomy Corporation's Black Forest): Big Bird's eyes, Long Bird's scale,
+    /// Small Bird's beak. Small loot, as fragile as a potion. When a level has one, it has all three.
+    /// Break one and everyone sees that bird's arrival from the story, with its line. Break all three in the same level
+    /// and the beast's own picture follows the third bird's; it clears, all is quiet a moment, then Apocalypse Bird cries
+    /// out across the whole level as the ground shakes, and one terrible slam kills every player and breaks every
+    /// valuable: the level is lost.
+    /// The host places them; a break reaches every game through the valuable's own destroy RPC, so each game counts the
+    /// breaks itself and plays the end on its own screen, killing its own player. The host breaks the valuables.
+    /// </summary>
+    internal class BirdEgg : MonoBehaviour
+    {
+        internal enum Kind { Big, Long, Small }
+        static readonly string[] Names = { "big", "long", "small" };
+        static readonly string[] Display = { "Big Bird's Egg", "Long Bird's Egg", "Small Bird's Egg" };
+        const string Scream = "egg_scream", Slam = "egg_slam";
+        const float EggW = 0.25f, EggH = 0.27f, EggD = 0.21f;
+
+        internal Kind kind;
+        static readonly PrefabRef[] prefabs = new PrefabRef[3];
+
+        internal static void BuildAndRegister()
+        {
+            for (int i = 0; i < 3; i++)
+            {
+                var kind = (Kind)i;
+                string name = "Valuable " + Display[i].Replace("'", "");
+                // on the love potion, and kept as it is: glass, it breaks at a knock
+                var go = Loot.CloneValuable(new[] { Loot.Small[0] }, name, out var baseMat, out var box);
+                var model = new GameObject(Display[i] + " Model") { layer = go.layer };
+                model.transform.SetParent(go.transform, false);
+                var part = new GameObject("Egg") { layer = go.layer };
+                part.transform.SetParent(model.transform, false);
+                string mesh = "egg_" + Names[i];
+                part.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(mesh);
+                var flat = Assets.LoadTexture(mesh + "_albedo");
+                flat.filterMode = FilterMode.Trilinear; flat.anisoLevel = 4;
+                var mat = Assets.MakeMaterial(baseMat, Display[i], flat, 0.2f);
+                if (mat.HasProperty("_FresnelAmount")) mat.SetFloat("_FresnelAmount", 0f);
+                part.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                Loot.FitBox(box, new Bounds(new Vector3(0f, EggH / 2f, 0f), new Vector3(EggW, EggH, EggD)));
+                Loot.FrameIcon(go, new Bounds(new Vector3(0f, EggH / 2f, 0f), new Vector3(EggW, EggH, EggD)));
+                Loot.SetValue(go, ValuableVolume.Type.Small, Plugin.EggValueMin.Value, Plugin.EggValueMax.Value, Display[i]);
+                go.AddComponent<BirdEgg>().kind = kind;
+                prefabs[i] = Loot.Register(go, false);
+            }
+        }
+
+        void Update()
+        {
+            var grab = GetComponent<PhysGrabObject>();
+            if (grab && grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Display[(int)kind]);
+        }
+
+        // ------------------------------------------------------------------ turning up (host)
+
+        static string level;                  // the level the count below belongs to
+        static readonly HashSet<Kind> broken = new HashSet<Kind>();
+        static bool ending;
+
+        static string LevelName => RunManager.instance && RunManager.instance.levelCurrent ? RunManager.instance.levelCurrent.name + RunManager.instance.levelsCompleted : "";
+
+        /// <summary>A level is ready: the host may hide all three eggs in it, where small valuables go.</summary>
+        internal static void LevelReady()
+        {
+            level = LevelName; broken.Clear(); ending = false;
+            if (prefabs[0] == null || !SemiFunc.IsMasterClientOrSingleplayer() || !SemiFunc.RunIsLevel()) return;
+            float roll = Random.value;
+            if (roll >= Plugin.EggChance.Value) { Plugin.Log.LogInfo($"No bird eggs in this level (rolled {roll:0.00}, needs under {Plugin.EggChance.Value:0.00})."); return; }
+            var spots = new List<ValuableVolume>(Object.FindObjectsByType<ValuableVolume>(FindObjectsInactive.Exclude, FindObjectsSortMode.None));
+            spots.RemoveAll(s => s.VolumeType < ValuableVolume.Type.Tiny || s.VolumeType > ValuableVolume.Type.Big);
+            int placed = 0;
+            for (int tries = 0; tries < 80 && spots.Count > 0 && placed < 3; tries++)
+            {
+                var s = spots[Random.Range(0, spots.Count)];
+                spots.Remove(s);
+                Vector3 at = s.transform.position + Vector3.up * 0.05f;
+                bool taken = false;
+                foreach (var c in Physics.OverlapSphere(at + Vector3.up * 0.15f, 0.2f, ~0, QueryTriggerInteraction.Ignore))
+                    if (c.GetComponentInParent<PhysGrabObject>()) { taken = true; break; }
+                if (taken) continue;
+                REPOLib.Modules.NetworkPrefabs.SpawnNetworkPrefab(prefabs[placed], at, Quaternion.Euler(0f, Random.Range(0f, 360f), 0f));
+                placed++;
+            }
+            Plugin.Log.LogInfo($"Bird eggs in this level: {placed} of 3 placed.");
+        }
+
+        /// <summary>Testing (ModTestKit): all three on the floor in front of you. Host only.</summary>
+        internal static string SpawnForTest()
+        {
+            if (prefabs[0] == null) return "The bird eggs aren't registered";
+            if (!SemiFunc.IsMasterClientOrSingleplayer()) return "Only the host can place the bird eggs";
+            var me = PlayerAvatar.instance;
+            if (!me) return "Join a level first";
+            var cam = Camera.main ? Camera.main.transform : me.transform;
+            Vector3 f = cam.forward; f.y = 0f; if (f.sqrMagnitude < 1e-4f) f = me.transform.forward; f.Normalize();
+            Vector3 right = Vector3.Cross(Vector3.up, f);
+            for (int i = 0; i < 3; i++)
+            {
+                Vector3 near = me.transform.position + f * 1.5f + right * (i - 1) * 0.5f;
+                if (!Physics.Raycast(near + Vector3.up, Vector3.down, out var hit, 3f, ~0, QueryTriggerInteraction.Ignore)) return "No floor in front of you";
+                REPOLib.Modules.NetworkPrefabs.SpawnNetworkPrefab(prefabs[i], hit.point + Vector3.up * 0.05f, Quaternion.LookRotation(-f));
+            }
+            return "Placed the three bird eggs";
+        }
+
+        // ------------------------------------------------------------------ breaking (every game)
+
+        /// <summary>One broke (the valuable's destroy RPC, on every game; leaving at the extraction point isn't this).</summary>
+        internal static void Broke(BirdEgg egg)
+        {
+            if (!egg || !SemiFunc.RunIsLevel()) return;
+            if (level != LevelName) { level = LevelName; broken.Clear(); ending = false; }
+            if (!broken.Add(egg.kind)) return;
+            Plugin.Log.LogInfo($"{Display[(int)egg.kind]} broke ({broken.Count} of 3).");
+            Story.Show("egg_" + Names[(int)egg.kind] + "_popup");
+            if (broken.Count == 3 && !ending) { ending = true; Story.Instance.StartCoroutine(Apocalypse(level)); }
+        }
+
+        /// <summary>After the third bird's picture, Apocalypse Bird's own; then nothing for a moment; then its cry across
+        /// the whole level as the ground shakes; then the slam.</summary>
+        static IEnumerator Apocalypse(string at)
+        {
+            float hold = Mathf.Max(0.5f, Plugin.EggPopupSeconds.Value);
+            yield return new WaitForSecondsRealtime(Story.In + hold);                 // the third bird
+            if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
+            Story.Show("egg_boss_popup");
+            yield return new WaitForSecondsRealtime(Story.In + hold + Story.Out);      // the beast, then it clears
+            yield return new WaitForSeconds(Mathf.Max(0f, Plugin.EggSilence.Value));    // silence
+            if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
+            float vol = Plugin.EggVolume.Value;
+            var cry = Assets.LoadSound(Scream);
+            Story.Play2D(Scream, vol);
+            for (float t = 0f; t < cry.length; t += 0.1f)
+            {
+                if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
+                if (GameDirector.instance && GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(Mathf.Lerp(2f, 9f, t / cry.length), 0.25f);
+                yield return new WaitForSeconds(0.1f);
+            }
+            if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
+            Story.Play2D(Slam, vol);
+            if (GameDirector.instance)
+            {
+                if (GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(20f, 0.6f);
+                if (GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(12f, 1.2f);
+            }
+            // the host breaks every valuable left
+            if (SemiFunc.IsMasterClientOrSingleplayer())
+                foreach (var v in Object.FindObjectsByType<ValuableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
+                {
+                    var impact = v ? v.GetComponent<PhysGrabObjectImpactDetector>() : null;
+                    if (impact) impact.DestroyObject(true, true);
+                }
+            // and every game its own player
+            var me = PlayerAvatar.instance;
+            if (me && !me.isDisabled && !me.deadSet) me.PlayerDeath(-1);
+        }
+
+        // ------------------------------------------------------------------ the picture (each player's own screen)
+
+        internal class Story : MonoBehaviour
+        {
+            static Story instance;
+            internal static Story Instance
+            {
+                get
+                {
+                    if (instance) return instance;
+                    var g = new GameObject("LobCorpItems Black Forest");
+                    Object.DontDestroyOnLoad(g);
+                    var canvas = g.AddComponent<Canvas>();
+                    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    canvas.sortingOrder = 29990;
+                    instance = g.AddComponent<Story>();
+                    // black behind, the picture on top at its own shape
+                    instance.back = Full(g.transform, "Back");
+                    instance.back.texture = Texture2D.whiteTexture;
+                    instance.pic = Full(g.transform, "Picture");
+                    var fit = instance.pic.gameObject.AddComponent<AspectRatioFitter>();
+                    fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent; fit.aspectRatio = 1280f / 818f;
+                    instance.Fade(0f);
+                    return instance;
+                }
+            }
+
+            RawImage back, pic;
+            readonly Dictionary<string, Texture2D> textures = new Dictionary<string, Texture2D>();
+            Coroutine showing;
+
+            static RawImage Full(Transform parent, string name)
+            {
+                var g = new GameObject(name);
+                g.transform.SetParent(parent, false);
+                var img = g.AddComponent<RawImage>();
+                img.raycastTarget = false;
+                var rt = img.rectTransform;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+                return img;
+            }
+
+            void Fade(float a)
+            {
+                alpha = a;
+                back.color = new Color(0f, 0f, 0f, a);
+                pic.color = new Color(1f, 1f, 1f, a);
+                back.enabled = pic.enabled = a > 0f;
+            }
+
+            internal static void Show(string tex)
+            {
+                var s = Instance;
+                if (!s.textures.TryGetValue(tex, out var t) || !t) { t = Assets.LoadTexture(tex); t.filterMode = FilterMode.Trilinear; s.textures[tex] = t; }
+                s.pic.texture = t;
+                if (s.showing != null) s.StopCoroutine(s.showing);
+                s.showing = s.StartCoroutine(s.Run());
+            }
+
+            internal const float In = 0.7f, Out = 0.9f;
+            float alpha;
+
+            IEnumerator Run()
+            {
+                // from wherever it is now: one picture straight over another doesn't blink
+                for (float t = alpha * In; t < In; t += Time.unscaledDeltaTime) { Fade(t / In); yield return null; }
+                Fade(1f);
+                yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, Plugin.EggPopupSeconds.Value));
+                for (float t = 0f; t < Out; t += Time.unscaledDeltaTime) { Fade(1f - t / Out); yield return null; }
+                Fade(0f);
+                showing = null;
+            }
+
+            void Update()
+            {
+                // the picture goes with the level
+                if (showing != null && !SemiFunc.RunIsLevel()) { StopCoroutine(showing); showing = null; Fade(0f); }
+            }
+
+            /// <summary>A sound heard the same everywhere (not from a place), on the sound-effects mixer.</summary>
+            internal static void Play2D(string sound, float volume)
+            {
+                var clip = Assets.LoadSound(sound);
+                var g = new GameObject("LobCorpItems " + sound);
+                g.transform.SetParent(Instance.transform, false);
+                var src = g.AddComponent<AudioSource>();
+                src.clip = clip; src.volume = volume; src.spatialBlend = 0f; src.outputAudioMixerGroup = Assets.Mixer;
+                src.Play();
+                Object.Destroy(g, clip.length + 0.2f);
+            }
+        }
+    }
+}

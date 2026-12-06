@@ -22,7 +22,7 @@ Prices, values, spawn chances and most timings can be changed in the config. Eve
 ## Turns up on its own
 
 <table>
-<tr><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/dtm.jpg" width="100%"><h3>Don't Touch Me</h3><b><i>O-05-47 · ZAYIN</i></b><br>A yellow box with a big red button. It is worth nothing and it is not loot; it just turns up sometimes. Whatever you do, don't press it.<details><summary>Log</summary><i>Do not press the button. (The button has been pressed.)</i></details></td><td width="33%"></td><td width="33%"></td></tr>
+<tr><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/dtm.jpg" width="100%"><h3>Don't Touch Me</h3><b><i>O-05-47 · ZAYIN</i></b><br>A yellow box with a big red button. It is worth nothing and it is not loot; it just turns up sometimes. Whatever you do, don't press it.<details><summary>Log</summary><i>Do not press the button. (The button has been pressed.)</i></details></td><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/eggs.jpg" width="100%"></td><td width="33%"></td></tr>
 </table>
 
 ## Credits

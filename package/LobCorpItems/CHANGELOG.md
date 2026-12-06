@@ -1,3 +1,5 @@
+- **0.13.0**
+    - New: Apocalypse Bird's Eggs (Big Bird, Long Bird and Small Bird). A level has all three or none (ChancePerLevel). They break as easily as a potion. Break one and everyone sees that bird's page of the story; break all three in one level and you'll find out.
 - **0.12.5**
     - Red Shoes: only players who actually see them can end up wearing them (shoes behind you counted as seen).
     - Red Shoes stay put while they sit in a cart or the extraction point.
