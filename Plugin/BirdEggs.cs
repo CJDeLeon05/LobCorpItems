@@ -148,8 +148,9 @@ namespace LobCorpItems
             Story.Play2D(Slam, vol);
             if (GameDirector.instance)
             {
-                if (GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(20f, 0.6f);
-                if (GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(12f, 1.2f);
+                // the whole facility jolts, and keeps shaking
+                if (GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(80f, 1.2f);
+                if (GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(45f, 3f);
             }
             // the host breaks every valuable left
             if (SemiFunc.IsMasterClientOrSingleplayer())
