@@ -36,7 +36,7 @@ namespace LobCorpItems
         internal static ConfigEntry<float> BaldRange, BaldSeconds, BaldHover, BaldVolume;
         // ---- O-05-47 Don't Touch Me ---------------------------------------------------------------
         internal static ConfigEntry<float> DtmChance;
-        internal static ConfigEntry<float> EggChance, EggPopupSeconds, EggSilence, EggVolume;
+        internal static ConfigEntry<float> EggChance, EggPopupSeconds, EggBeastSeconds, EggSilence, EggVolume;
         internal static ConfigEntry<int> EggValueMin, EggValueMax;
         internal static ConfigEntry<int> DtmBlastSpots, DtmBlastDamage;
         // ---- T-09-79 Flesh Idol --------------------------------------------------------------------
@@ -203,7 +203,8 @@ namespace LobCorpItems
             EggChance = Config.Bind(eg, "ChancePerLevel", 0.15f, new ConfigDescription("Chance a level has the three eggs (it has all three or none).", new AcceptableValueRange<float>(0f, 1f)));
             EggValueMin = Config.Bind(eg, "ValueMin", 1000, "Lowest value of each egg. Takes effect after a restart.");
             EggValueMax = Config.Bind(eg, "ValueMax", 2000, "Highest value of each egg. Takes effect after a restart.");
-            EggPopupSeconds = Config.Bind(eg, "PictureSeconds", 3f, "How long a bird's picture stays on screen when its egg breaks.");
+            EggPopupSeconds = Config.Bind(eg, "PictureSeconds", 1.5f, "How long a bird's picture stays on screen when its egg breaks.");
+            EggBeastSeconds = Config.Bind(eg, "BeastPictureSeconds", 3f, "How long Apocalypse Bird's own picture stays on screen, after the third.");
             EggSilence = Config.Bind(eg, "SilenceSeconds", 2f, "After Apocalypse Bird's picture clears: seconds of quiet before its cry.");
             EggVolume = Config.Bind(eg, "Volume", 1f, new ConfigDescription("Loudness of Apocalypse Bird.", new AcceptableValueRange<float>(0f, 2f)));
 

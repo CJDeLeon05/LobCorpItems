@@ -120,7 +120,7 @@ namespace LobCorpItems
             if (level != LevelName) { level = LevelName; broken.Clear(); ending = false; }
             if (!broken.Add(egg.kind)) return;
             Plugin.Log.LogInfo($"{Display[(int)egg.kind]} broke ({broken.Count} of 3).");
-            Story.Show("egg_" + Names[(int)egg.kind] + "_popup");
+            Story.Show("egg_" + Names[(int)egg.kind] + "_popup", Plugin.EggPopupSeconds.Value);
             if (broken.Count == 3 && !ending) { ending = true; Story.Instance.StartCoroutine(Apocalypse(level)); }
         }
 
@@ -131,8 +131,8 @@ namespace LobCorpItems
             float hold = Mathf.Max(0.5f, Plugin.EggPopupSeconds.Value);
             yield return new WaitForSecondsRealtime(Story.In + hold);                 // the third bird
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
-            Story.Show("egg_boss_popup");
-            yield return new WaitForSecondsRealtime(Story.In + hold + Story.Out);      // the beast, then it clears
+            Story.Show("egg_boss_popup", Plugin.EggBeastSeconds.Value);
+            yield return new WaitForSecondsRealtime(Story.In + Mathf.Max(0.5f, Plugin.EggBeastSeconds.Value) + Story.Out);   // the beast, then it clears
             yield return new WaitForSeconds(Mathf.Max(0f, Plugin.EggSilence.Value));    // silence
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             float vol = Plugin.EggVolume.Value;
@@ -213,11 +213,14 @@ namespace LobCorpItems
                 back.enabled = pic.enabled = a > 0f;
             }
 
-            internal static void Show(string tex)
+            float holdFor;
+
+            internal static void Show(string tex, float seconds)
             {
                 var s = Instance;
                 if (!s.textures.TryGetValue(tex, out var t) || !t) { t = Assets.LoadTexture(tex); t.filterMode = FilterMode.Trilinear; s.textures[tex] = t; }
                 s.pic.texture = t;
+                s.holdFor = seconds;
                 if (s.showing != null) s.StopCoroutine(s.showing);
                 s.showing = s.StartCoroutine(s.Run());
             }
@@ -230,7 +233,7 @@ namespace LobCorpItems
                 // from wherever it is now: one picture straight over another doesn't blink
                 for (float t = alpha * In; t < In; t += Time.unscaledDeltaTime) { Fade(t / In); yield return null; }
                 Fade(1f);
-                yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, Plugin.EggPopupSeconds.Value));
+                yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, holdFor));
                 for (float t = 0f; t < Out; t += Time.unscaledDeltaTime) { Fade(1f - t / Out); yield return null; }
                 Fade(0f);
                 showing = null;
