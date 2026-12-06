@@ -118,6 +118,10 @@ namespace LobCorpItems
         internal static void Broke(BirdEgg egg)
         {
             if (!egg || !SemiFunc.RunIsLevel()) return;
+            // gone at the extraction point (or in the truck): taken out, not broken
+            var grab = egg.GetComponent<PhysGrabObject>();
+            var room = grab ? grab.roomVolumeCheck : null;
+            if (room && (room.inExtractionPoint || room.inTruck)) { Plugin.Log.LogInfo($"{Display[(int)egg.kind]} went at the extraction point: no story."); return; }
             if (level != LevelName) { level = LevelName; broken.Clear(); ending = false; }
             if (!broken.Add(egg.kind)) return;
             Plugin.Log.LogInfo($"{Display[(int)egg.kind]} broke ({broken.Count} of 3).");
