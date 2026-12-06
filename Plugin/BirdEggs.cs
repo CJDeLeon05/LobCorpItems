@@ -34,6 +34,7 @@ namespace LobCorpItems
                 string name = "Valuable " + Display[i].Replace("'", "");
                 // on the love potion, as fragile as it: it breaks at a knock
                 var go = Loot.CloneValuable(new[] { Loot.Small[0] }, name, out var baseMat, out var box);
+                Loot.LookLike(go, Loot.SolidSmall, ref baseMat);   // the potion's glass would leave them see-through
                 Loot.Feel(go, null, null, "Ceramic Small");   // a shell's crack, not the potion's glass
                 var model = new GameObject(Display[i] + " Model") { layer = go.layer };
                 model.transform.SetParent(go.transform, false);
@@ -152,12 +153,7 @@ namespace LobCorpItems
             }
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             Story.Play2D(Slam, vol, Plugin.EggReverb.Value);
-            if (GameDirector.instance)
-            {
-                // the whole facility jolts, and keeps shaking
-                if (GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(80f, 1.2f);
-                if (GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(45f, 3f);
-            }
+            if (GameDirector.instance) Story.Instance.StartCoroutine(Jolt());
             // let the blow land before anyone dies: death muffles the game's sound at once
             yield return new WaitForSeconds(0.7f);
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
@@ -171,6 +167,31 @@ namespace LobCorpItems
             // and every game its own player
             var me = PlayerAvatar.instance;
             if (me && !me.isDisabled && !me.deadSet) me.PlayerDeath(-1);
+        }
+
+        /// <summary>The slam: the rumble stops dead and the whole facility jumps once, far past the game's usual cap
+        /// (which would leave it no bigger than the rumble before it), then settles.</summary>
+        static IEnumerator Jolt()
+        {
+            var gd = GameDirector.instance;
+            var rumble = gd.CameraShake; var hit = gd.CameraImpact;
+            if (rumble) { rumble.Strength = 0f; rumble.StrengthLossDelay = 0f; }
+            if (!hit) yield break;
+            float cap = hit.StrengthMax;
+            float big = cap * Mathf.Max(1f, Plugin.EggSlamShake.Value) * (GameplayManager.instance ? GameplayManager.instance.cameraShake : 1f);
+            Plugin.Log.LogInfo($"Slam shake: {big:0.#} (the game's cap is {cap:0.#}).");
+            hit.StrengthMax = Mathf.Max(cap, big);
+            const float fade = 0.8f;
+            for (float t = 0f; t < fade && hit; t += Time.deltaTime)
+            {
+                float k = 1f - t / fade;
+                hit.Strength = big * k * k;               // all at once, then dying away
+                hit.StrengthLossDelay = 0f;
+                if (t == 0f) hit.SetInstant();
+                yield return null;
+            }
+            if (hit) { hit.Strength = Mathf.Min(hit.Strength, cap); hit.StrengthMax = cap; }
+            if (rumble) rumble.Shake(3f, 1.5f);           // and the ground still trembling after
         }
 
         // ------------------------------------------------------------------ the picture (each player's own screen)
