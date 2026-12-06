@@ -124,29 +124,27 @@ namespace LobCorpItems
             if (broken.Count == 3 && !ending) { ending = true; Story.Instance.StartCoroutine(Apocalypse(level)); }
         }
 
-        /// <summary>After the third bird's picture, Apocalypse Bird's own; then nothing for a moment; then its cry across
-        /// the whole level, twice, as the ground shakes; then the slam.</summary>
+        /// <summary>After the third bird's picture, Apocalypse Bird's own, with its cry; then
+        /// nothing for a moment; then its cry again as the ground shakes; then the slam.</summary>
         static IEnumerator Apocalypse(string at)
         {
             float hold = Mathf.Max(0.5f, Plugin.EggPopupSeconds.Value);
             yield return new WaitForSecondsRealtime(Story.In + hold);                 // the third bird
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             Story.Show("egg_boss_popup", Plugin.EggBeastSeconds.Value);
+            Story.Play2D(Scream, Plugin.EggVolume.Value);                          // it cries out over its picture
             yield return new WaitForSecondsRealtime(Story.In + Mathf.Max(0.5f, Plugin.EggBeastSeconds.Value) + Story.Out);   // the beast, then it clears
             yield return new WaitForSeconds(Mathf.Max(0f, Plugin.EggSilence.Value));    // silence
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             float vol = Plugin.EggVolume.Value;
-            // it cries out twice, the ground shaking harder all the while
-            float cry = Assets.LoadSound(Scream).length, all = cry * 2f;
-            for (int n = 0; n < 2; n++)
+            // and again, across the whole level, the ground shaking harder all the while
+            float cry = Assets.LoadSound(Scream).length;
+            Story.Play2D(Scream, vol);
+            for (float t = 0f; t < cry; t += 0.1f)
             {
-                Story.Play2D(Scream, vol);
-                for (float t = 0f; t < cry; t += 0.1f)
-                {
-                    if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
-                    if (GameDirector.instance && GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(Mathf.Lerp(2f, 9f, (n * cry + t) / all), 0.25f);
-                    yield return new WaitForSeconds(0.1f);
-                }
+                if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
+                if (GameDirector.instance && GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(Mathf.Lerp(2f, 9f, t / cry), 0.25f);
+                yield return new WaitForSeconds(0.1f);
             }
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             Story.Play2D(Slam, vol);
