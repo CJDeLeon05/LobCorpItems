@@ -21,7 +21,7 @@ namespace LobCorpItems
         static readonly string[] Names = { "big", "long", "small" };
         static readonly string[] Display = { "Big Bird's Egg", "Long Bird's Egg", "Small Bird's Egg" };
         const string Scream = "egg_scream", Slam = "egg_slam";
-        const float EggW = 0.25f, EggH = 0.27f, EggD = 0.21f;
+        const float EggW = 0.25f, EggH = 0.27f, EggD = 0.21f, NestW = 0.36f, NestH = 0.08f;
 
         [SerializeField] internal Kind kind;     // serialized: each spawned copy must know which bird it is
         static readonly PrefabRef[] prefabs = new PrefabRef[3];
@@ -46,6 +46,7 @@ namespace LobCorpItems
                 if (mat.HasProperty("_FresnelAmount")) mat.SetFloat("_FresnelAmount", 0f);
                 part.AddComponent<MeshRenderer>().sharedMaterial = mat;
                 Loot.FitBox(box, new Bounds(new Vector3(0f, EggH / 2f, 0f), new Vector3(EggW, EggH, EggD)));
+                Loot.AddBox(box, new Bounds(new Vector3(0f, NestH / 2f, 0f), new Vector3(NestW, NestH, NestW)));   // its nest
                 Loot.FrameIcon(go, new Bounds(new Vector3(0f, EggH / 2f, 0f), new Vector3(EggW, EggH, EggD)));
                 Loot.SetValue(go, ValuableVolume.Type.Small, Plugin.EggValueMin.Value, Plugin.EggValueMax.Value, Display[i]);
                 go.AddComponent<BirdEgg>().kind = kind;
@@ -154,6 +155,9 @@ namespace LobCorpItems
                 if (GameDirector.instance.CameraImpact) GameDirector.instance.CameraImpact.Shake(80f, 1.2f);
                 if (GameDirector.instance.CameraShake) GameDirector.instance.CameraShake.Shake(45f, 3f);
             }
+            // let the blow land before anyone dies: death muffles the game's sound at once
+            yield return new WaitForSeconds(0.7f);
+            if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             // the host breaks every valuable left
             if (SemiFunc.IsMasterClientOrSingleplayer())
                 foreach (var v in Object.FindObjectsByType<ValuableObject>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))

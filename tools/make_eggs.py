@@ -6,7 +6,7 @@ Reads docs/ref/eggs (made from the game's own files: each egg's Spine setup pose
 arrival pictures and the story frame) and writes into assets/:
   egg_<big|long|small>.mesh + _albedo.png   the egg, its outline traced from the sprite (an ellipse across at every
                                             height), painted with the sprite from the front (mirrored on the back),
-                                            sat in a low black nest; Long Bird's feather tufts are flat cut-outs
+                                            sat in a nest of black twigs; Long Bird's feather tufts are flat cut-outs
   egg_<...|boss>_popup.png                       the arrival picture on its parchment, vignette and frame, with the
                                             bird's story line in Baskerville
 Mesh format as Assets.LoadMesh reads it (metres, Unity axes: y up, front +z).
@@ -156,27 +156,31 @@ def build(name):
                     q.append(m.add(((px - cx) * scale, (bottom - py) * scale, zs * 0.003), (0, 0, zs), uv(px, py)))
                 m.face(q[0], q[1], q[2], (0, 0, zs)); m.face(q[0], q[2], q[3], (0, 0, zs))
 
-    # the nest: a low, flattened ring of fur round the egg's foot
-    l, r = runs[int(bottom - (bottom - top) * 0.12)]
-    R = (r - l) / 2 * scale * 1.0; tube = HEIGHT * 0.09
-    ring = []
-    nu, nv = 40, 12
-    for i in range(nu):
-        t = 2 * math.pi * i / nu
-        row = []
-        for j in range(nv):
-            s = 2 * math.pi * j / nv
-            x = (R + tube * math.cos(s)) * math.cos(t); z = (R + tube * math.cos(s)) * math.sin(t) * DEPTH
-            y = tube * 0.6 * math.sin(s) + tube * 0.45
-            n = np.array([math.cos(s) * math.cos(t), math.sin(s) / 0.6, math.cos(s) * math.sin(t)]); n /= np.linalg.norm(n)
-            row.append(m.add((x, y, z), tuple(n), nest_uv))
-        ring.append(row)
-    for i in range(nu):
-        for j in range(nv):
-            a, b = ring[i][j], ring[(i + 1) % nu][j]
-            c, d = ring[i][(j + 1) % nv], ring[(i + 1) % nu][(j + 1) % nv]
-            out = np.array(m.n[a]) + np.array(m.n[d])
-            m.face(a, b, d, out); m.face(a, d, c, out)
+    # the nest: black twigs laid round the egg's foot, give or take (as in the README picture)
+    import random
+    rnd = random.Random(name)
+    for _ in range(140):
+        a = rnd.uniform(0, 2 * math.pi)
+        r = rnd.uniform(0.1, 0.17); h = rnd.uniform(0.01, 0.075) * (0.6 + 0.4 * (r - 0.1) / 0.07)
+        L = rnd.uniform(0.09, 0.16); rr = rnd.uniform(0.003, 0.006)
+        yaw = a + math.pi / 2 + rnd.uniform(-0.45, 0.45); pitch = rnd.uniform(-0.35, 0.35)
+        d = np.array([math.cos(yaw) * math.cos(pitch), math.sin(pitch), math.sin(yaw) * math.cos(pitch)])
+        c = np.array([r * math.cos(a), h, r * math.sin(a)])
+        c[1] = max(c[1], abs(d[1]) * L / 2 + rr + 0.002)       # nothing under the floor
+        u = np.cross(d, [0, 1, 0]); u /= np.linalg.norm(u); w = np.cross(d, u)
+        ends = []
+        for e in (-0.5, 0.5):
+            ring = []
+            for k in range(5):
+                t = 2 * math.pi * k / 5
+                n = u * math.cos(t) + w * math.sin(t)
+                ring.append(m.add(tuple(c + d * L * e + n * rr), tuple(n), nest_uv))
+            ends.append(ring)
+        for k in range(5):
+            a0, b0 = ends[0][k], ends[0][(k + 1) % 5]
+            a1, b1 = ends[1][k], ends[1][(k + 1) % 5]
+            out = np.array(m.n[a0]) + np.array(m.n[b0])
+            m.face(a0, b0, b1, out); m.face(a0, b1, a1, out)
 
     m.write(os.path.join(OUT, f"egg_{name}.mesh"))
     sq.save(os.path.join(OUT, f"egg_{name}_albedo.png"))
