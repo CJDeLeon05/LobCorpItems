@@ -36,7 +36,7 @@ namespace LobCorpItems
         internal static ConfigEntry<float> BaldRange, BaldSeconds, BaldHover, BaldVolume;
         // ---- O-05-47 Don't Touch Me ---------------------------------------------------------------
         internal static ConfigEntry<float> DtmChance;
-        internal static ConfigEntry<float> EggChance, EggPopupSeconds, EggBeastSeconds, EggSilence, EggVolume;
+        internal static ConfigEntry<float> EggChance, EggPopupSeconds, EggBeastSeconds, EggSilence, EggVolume, EggReverb;
         internal static ConfigEntry<int> EggValueMin, EggValueMax;
         internal static ConfigEntry<int> DtmBlastSpots, DtmBlastDamage;
         // ---- T-09-79 Flesh Idol --------------------------------------------------------------------
@@ -207,6 +207,7 @@ namespace LobCorpItems
             EggBeastSeconds = Config.Bind(eg, "BeastPictureSeconds", 3f, "How long Apocalypse Bird's own picture stays on screen, after the third.");
             EggSilence = Config.Bind(eg, "SilenceSeconds", 2f, "After Apocalypse Bird's picture clears: seconds of quiet before its cry.");
             EggVolume = Config.Bind(eg, "Volume", 1f, new ConfigDescription("Loudness of Apocalypse Bird.", new AcceptableValueRange<float>(0f, 2f)));
+            EggReverb = Config.Bind(eg, "ReverbSeconds", 4.5f, new ConfigDescription("How long the cry before the slam, and the slam, ring out across the facility (0 = dry).", new AcceptableValueRange<float>(0f, 15f)));
 
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);

@@ -134,18 +134,16 @@ namespace LobCorpItems
         /// nothing for a moment; then its cry again as the ground shakes; then the slam.</summary>
         static IEnumerator Apocalypse(string at)
         {
-            float hold = Mathf.Max(0.5f, Plugin.EggPopupSeconds.Value);
-            yield return new WaitForSecondsRealtime(Story.In + hold);                 // the third bird
-            if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
-            Story.Show("egg_boss_popup", Plugin.EggBeastSeconds.Value);
-            Story.Play2D(Scream, Plugin.EggVolume.Value);                          // it cries out over its picture
-            yield return new WaitForSecondsRealtime(Story.In + Mathf.Max(0.5f, Plugin.EggBeastSeconds.Value) + Story.Out);   // the beast, then it clears
+            // after every bird's picture still waiting its turn; it cries out as its own appears
+            Story.Show("egg_boss_popup", Plugin.EggBeastSeconds.Value, () => Story.Play2D(Scream, Plugin.EggVolume.Value));
+            yield return null;
+            while (Story.Busy) yield return null;                                     // the beast, then it clears
             yield return new WaitForSeconds(Mathf.Max(0f, Plugin.EggSilence.Value));    // silence
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
             float vol = Plugin.EggVolume.Value;
             // and again, across the whole level, the ground shaking harder all the while
             float cry = Assets.LoadSound(Scream).length;
-            Story.Play2D(Scream, vol);
+            Story.Play2D(Scream, vol, Plugin.EggReverb.Value);
             for (float t = 0f; t < cry; t += 0.1f)
             {
                 if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
@@ -153,7 +151,7 @@ namespace LobCorpItems
                 yield return new WaitForSeconds(0.1f);
             }
             if (LevelName != at || !SemiFunc.RunIsLevel()) yield break;
-            Story.Play2D(Slam, vol);
+            Story.Play2D(Slam, vol, Plugin.EggReverb.Value);
             if (GameDirector.instance)
             {
                 // the whole facility jolts, and keeps shaking
@@ -225,16 +223,17 @@ namespace LobCorpItems
                 back.enabled = pic.enabled = a > 0f;
             }
 
-            float holdFor;
+            // pictures that come at once wait their turn: each gets its full time, one after another
+            readonly Queue<(string tex, float seconds, System.Action onShown)> queue = new Queue<(string, float, System.Action)>();
 
-            internal static void Show(string tex, float seconds)
+            /// <summary>Something is up or waiting to be (its fade out included).</summary>
+            internal static bool Busy => instance && instance.showing != null;
+
+            internal static void Show(string tex, float seconds, System.Action onShown = null)
             {
                 var s = Instance;
-                if (!s.textures.TryGetValue(tex, out var t) || !t) { t = Assets.LoadTexture(tex); t.filterMode = FilterMode.Trilinear; s.textures[tex] = t; }
-                s.pic.texture = t;
-                s.holdFor = seconds;
-                if (s.showing != null) s.StopCoroutine(s.showing);
-                s.showing = s.StartCoroutine(s.Run());
+                s.queue.Enqueue((tex, seconds, onShown));
+                if (s.showing == null) s.showing = s.StartCoroutine(s.Run());
             }
 
             internal const float In = 0.7f, Out = 0.9f;
@@ -242,31 +241,52 @@ namespace LobCorpItems
 
             IEnumerator Run()
             {
-                // from wherever it is now: one picture straight over another doesn't blink
-                for (float t = alpha * In; t < In; t += Time.unscaledDeltaTime) { Fade(t / In); yield return null; }
-                Fade(1f);
-                yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, holdFor));
-                for (float t = 0f; t < Out; t += Time.unscaledDeltaTime) { Fade(1f - t / Out); yield return null; }
-                Fade(0f);
+                while (queue.Count > 0)
+                {
+                    var (tex, seconds, onShown) = queue.Dequeue();
+                    if (!textures.TryGetValue(tex, out var t) || !t) { t = Assets.LoadTexture(tex); t.filterMode = FilterMode.Trilinear; textures[tex] = t; }
+                    pic.texture = t;
+                    // from wherever it is now: one picture straight after another doesn't blink
+                    for (float f = alpha * In; f < In; f += Time.unscaledDeltaTime) { Fade(f / In); yield return null; }
+                    Fade(1f);
+                    try { onShown?.Invoke(); } catch (System.Exception e) { Plugin.Log.LogWarning(e); }
+                    yield return new WaitForSecondsRealtime(Mathf.Max(0.5f, seconds));
+                    if (queue.Count > 0) continue;
+                    // the last one fades out, unless another comes in while it does
+                    for (float f = 0f; f < Out && queue.Count == 0; f += Time.unscaledDeltaTime) { Fade(1f - f / Out); yield return null; }
+                    if (queue.Count == 0) Fade(0f);
+                }
                 showing = null;
             }
 
             void Update()
             {
                 // the picture goes with the level
-                if (showing != null && !SemiFunc.RunIsLevel()) { StopCoroutine(showing); showing = null; Fade(0f); }
+                if (showing != null && !SemiFunc.RunIsLevel()) { StopCoroutine(showing); showing = null; queue.Clear(); Fade(0f); }
             }
 
-            /// <summary>A sound heard the same everywhere (not from a place), on the sound-effects mixer.</summary>
-            internal static void Play2D(string sound, float volume)
+            /// <summary>A sound heard the same everywhere (not from a place), on the sound-effects mixer. With
+            /// <paramref name="reverb"/> seconds of tail it rings out as if through a huge hall.</summary>
+            internal static void Play2D(string sound, float volume, float reverb = 0f)
             {
                 var clip = Assets.LoadSound(sound);
                 var g = new GameObject("LobCorpItems " + sound);
                 g.transform.SetParent(Instance.transform, false);
                 var src = g.AddComponent<AudioSource>();
                 src.clip = clip; src.volume = volume; src.spatialBlend = 0f; src.outputAudioMixerGroup = Assets.Mixer;
+                if (reverb > 0.1f)
+                {
+                    var r = g.AddComponent<AudioReverbFilter>();
+                    r.reverbPreset = AudioReverbPreset.User;
+                    r.dryLevel = 0f;                    // the sound itself, as loud as ever
+                    r.room = 0f; r.roomHF = -600f;      // a full, slightly dark tail
+                    r.decayTime = Mathf.Clamp(reverb, 0.1f, 20f); r.decayHFRatio = 0.6f;
+                    r.reflectionsLevel = -400f; r.reflectionsDelay = 0.06f;
+                    r.reverbLevel = 200f; r.reverbDelay = 0.08f;
+                    r.diffusion = 100f; r.density = 100f;
+                }
                 src.Play();
-                Object.Destroy(g, clip.length + 0.2f);
+                Object.Destroy(g, clip.length + reverb + 0.5f);
             }
         }
     }
