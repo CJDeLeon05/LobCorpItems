@@ -32,8 +32,9 @@ namespace LobCorpItems
             {
                 var kind = (Kind)i;
                 string name = "Valuable " + Display[i].Replace("'", "");
-                // on the love potion, and kept as it is: glass, it breaks at a knock
+                // on the love potion, as fragile as it: it breaks at a knock
                 var go = Loot.CloneValuable(new[] { Loot.Small[0] }, name, out var baseMat, out var box);
+                Loot.Feel(go, null, null, "Ceramic Small");   // a shell's crack, not the potion's glass
                 var model = new GameObject(Display[i] + " Model") { layer = go.layer };
                 model.transform.SetParent(go.transform, false);
                 var part = new GameObject("Egg") { layer = go.layer };
