@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.12.4";   // keep in sync with manifest.json
+        public const string Version = "0.13.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -199,7 +199,7 @@ namespace LobCorpItems
             HappyDoomUses = Config.Bind(hy, "TooHappyAt", 3, "Use it this many times in one level and you're too happy: the next level takes you a few seconds in. 0: never.");
             HappyVolume = Config.Bind(hy, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
-            const string eg = "Apocalypse Bird's Eggs";
+            const string eg = "Apocalypse Bird Eggs";
             EggChance = Config.Bind(eg, "ChancePerLevel", 0.15f, new ConfigDescription("Chance a level has the three eggs (it has all three or none).", new AcceptableValueRange<float>(0f, 1f)));
             EggValueMin = Config.Bind(eg, "ValueMin", 1000, "Lowest value of each egg. Takes effect after a restart.");
             EggValueMax = Config.Bind(eg, "ValueMax", 2000, "Highest value of each egg. Takes effect after a restart.");
