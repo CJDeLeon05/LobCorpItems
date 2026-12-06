@@ -23,7 +23,7 @@ namespace LobCorpItems
         const string Scream = "egg_scream", Slam = "egg_slam";
         const float EggW = 0.25f, EggH = 0.27f, EggD = 0.21f;
 
-        internal Kind kind;
+        [SerializeField] internal Kind kind;     // serialized: each spawned copy must know which bird it is
         static readonly PrefabRef[] prefabs = new PrefabRef[3];
 
         internal static void BuildAndRegister()
