@@ -76,7 +76,7 @@ namespace LobCorpItems
         }
 
         static string hint;
-        static string Hint => hint ??= DisplayName + " - " + "Pray <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
+        static string Hint => hint ??= DisplayName + " - " + "Pray <color=#FFFFFF>Hold [" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
 
         void Send(string rpc, params object[] args)
         {
