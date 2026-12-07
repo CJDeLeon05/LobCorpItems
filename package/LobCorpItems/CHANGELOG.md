@@ -2,6 +2,7 @@
     - You Must Be Happy: everyone can now see its YES/NO screen, not just the one inside.
     - You Must Be Happy: you can walk into it instead of having to jump up onto its floor.
     - Flesh Idol: its hint now says to hold [E] to pray.
+    - Don't Touch Me: with your arms gone you can't take things out of your inventory or hold up the map.
 - **0.13.0**
     - New: Apocalypse Bird's Eggs (Big Bird, Long Bird and Small Bird). A level has all three or none (ChancePerLevel). They break as easily as a potion. Break one and everyone sees that bird's page of the story; break all three in one level and you'll find out.
 - **0.12.5**

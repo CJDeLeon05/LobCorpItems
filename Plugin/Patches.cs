@@ -45,6 +45,24 @@ namespace LobCorpItems
                 && Limbs.LocalHandless)
                 _state = Aim.State.Default;
         }
+
+        /// <summary>No hands: no taking things out of the inventory and no holding up the map.</summary>
+        static bool HandsKey(InputKey key)
+        {
+            if (key != InputKey.Map && key != InputKey.Inventory1 && key != InputKey.Inventory2 && key != InputKey.Inventory3) return false;
+            if (!Limbs.LocalHandless) return false;
+            // a map toggled open before the arms came off goes down too
+            if (key == InputKey.Map && MapToolController.instance) Traverse.Create(MapToolController.instance).Field("mapToggled").SetValue(false);
+            return true;
+        }
+
+        [HarmonyPatch(typeof(SemiFunc), nameof(SemiFunc.InputDown))]
+        [HarmonyPrefix]
+        static bool NoHandsDown(InputKey key, ref bool __result) { if (!HandsKey(key)) return true; __result = false; return false; }
+
+        [HarmonyPatch(typeof(SemiFunc), nameof(SemiFunc.InputHold))]
+        [HarmonyPrefix]
+        static bool NoHandsHold(InputKey key, ref bool __result) { if (!HandsKey(key)) return true; __result = false; return false; }
     }
 
     /// <summary>A short message on this player's screen, in the game's item text box, kept up for a few seconds.</summary>
