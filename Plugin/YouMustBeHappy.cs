@@ -24,6 +24,7 @@ namespace LobCorpItems
         // the booth's floor, inside the rods (its own space), and the window in the frame on its dome, leaning back
         // with the dome (tools/blender_happy.py prints these)
         const float Inside = 0.4f, FloorTop = 0.16f, RoofBottom = 1.84f;
+        const float SolidFloor = 0.05f;          // how much of the floor's height is solid
         static readonly Vector3 ScreenAt = new Vector3(-0.008f, 2.042f, -0.596f);
         const float ScreenW = 0.327f, ScreenH = 0.173f, ScreenTilt = 18f;
         const float MaxSeconds = 30f;           // Lob Corp counts no more than this
@@ -39,18 +40,24 @@ namespace LobCorpItems
 
             var quad = new Mesh { name = "Happy Screen" };
             float w = ScreenW / 2f, h = ScreenH / 2f;
-            quad.vertices = new[] { new Vector3(-w, -h), new Vector3(w, -h), new Vector3(w, h), new Vector3(-w, h) };
-            quad.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };   // read from the front (-z)
-            quad.triangles = new[] { 0, 2, 1, 0, 3, 2, 0, 1, 2, 0, 2, 3 };
-            quad.RecalculateNormals(); quad.RecalculateBounds();
+            // a face each way: from the front (-z) it reads as it should, and from inside the booth (the back) too
+            quad.vertices = new[] { new Vector3(-w, -h), new Vector3(w, -h), new Vector3(w, h), new Vector3(-w, h),
+                                    new Vector3(-w, -h), new Vector3(w, -h), new Vector3(w, h), new Vector3(-w, h) };
+            quad.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1),
+                              new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 1), new Vector2(1, 1) };
+            quad.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back,
+                                   Vector3.forward, Vector3.forward, Vector3.forward, Vector3.forward };
+            quad.triangles = new[] { 0, 2, 1, 0, 3, 2, 4, 5, 6, 4, 6, 7 };
+            quad.RecalculateBounds();
             var screen = new GameObject("Screen") { layer = go.layer };
             screen.transform.SetParent(model.transform, false);
-            screen.transform.localPosition = ScreenAt;
             screen.transform.localRotation = Quaternion.Euler(ScreenTilt, 0f, 0f);
+            screen.transform.localPosition = ScreenAt + screen.transform.localRotation * new Vector3(0f, 0f, -0.006f);   // just off the dome
             screen.AddComponent<MeshFilter>().sharedMesh = quad;
             var r = screen.AddComponent<MeshRenderer>();
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            r.sharedMaterial = Fx.Mat(Yes);
+            screenBase = baseMat;
+            r.sharedMaterial = ScreenMat(Yes);
             r.enabled = false;
             var l = new GameObject("Glow").AddComponent<Light>();
             l.transform.SetParent(model.transform, false);
@@ -59,11 +66,33 @@ namespace LobCorpItems
             l.enabled = false;
 
             // only the box it stands on and its dome are solid: the space between the rods is for standing in
-            Loot.FitBox(box, new Bounds(new Vector3(0f, FloorTop / 2f, 0f), new Vector3(1.25f, FloorTop, 1.1f)));  // the box
+            // its floor is solid only to a low lip: players can't step up (REPO has no step-up), so a box as tall
+            // as the drawn floor had to be jumped onto
+            Loot.FitBox(box, new Bounds(new Vector3(0f, SolidFloor / 2f, 0f), new Vector3(1.25f, SolidFloor, 1.1f)));  // the box
             Loot.AddBox(box, new Bounds(new Vector3(0f, 2.07f, 0f), new Vector3(1.2f, 0.46f, 1.2f)));              // the dome
             Loot.SetValue(go, ValuableVolume.Type.VeryTall, Plugin.HappyValueMin.Value, Plugin.HappyValueMax.Value, DisplayName);
             go.AddComponent<YouMustBeHappy>();
             Loot.Register(go, Plugin.HappySpawns.Value);
+        }
+
+        // the screen: solid and glowing, like a lit sign. (The game's glow material for sparks fades out wherever
+        // something stands right behind it, as the dome does, so from outside the booth the word wasn't there.)
+        static Material screenBase;
+        static readonly Dictionary<string, Material> screenMats = new Dictionary<string, Material>();
+        static Material ScreenMat(string tex)
+        {
+            if (screenMats.TryGetValue(tex, out var m) && m) return m;
+            var t = Assets.LoadTexture(tex);
+            m = Assets.MakeMaterial(screenBase, "You Must Be Happy " + tex, t, 0f);
+            foreach (var c in new[] { "_BaseColor", "_Color", "_AlbedoColor" })
+                if (m.HasProperty(c)) m.SetColor(c, Color.black);         // all of its colour from the glow
+            if (m.HasProperty("_EmissionTexture")) m.SetTexture("_EmissionTexture", t);
+            if (m.HasProperty("_EmissionMap")) m.SetTexture("_EmissionMap", t);
+            if (m.HasProperty("_EmissionColor")) m.SetColor("_EmissionColor", Color.white * 1.4f);
+            if (m.HasProperty("_FresnelAmount")) m.SetFloat("_FresnelAmount", 0f);
+            m.EnableKeyword("_EMISSION");
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            return screenMats[tex] = m;
         }
 
         PhysGrabObject grab;
@@ -174,7 +203,7 @@ namespace LobCorpItems
 
         void Show(bool yes)
         {
-            if (screen) { screen.sharedMaterial = Fx.Mat(yes ? Yes : No); screen.enabled = true; }
+            if (screen) { screen.sharedMaterial = ScreenMat(yes ? Yes : No); screen.enabled = true; }
             if (glow) { glow.color = yes ? new Color(0.2f, 0.45f, 1f) : new Color(1f, 0.15f, 0.12f); glow.enabled = true; }   // blue on YES, red on NO
         }
 
