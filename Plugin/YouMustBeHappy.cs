@@ -71,6 +71,7 @@ namespace LobCorpItems
             Loot.FitBox(box, new Bounds(new Vector3(0f, SolidFloor / 2f, 0f), new Vector3(1.25f, SolidFloor, 1.1f)));  // the box
             Loot.AddBox(box, new Bounds(new Vector3(0f, 2.07f, 0f), new Vector3(1.2f, 0.46f, 1.2f)));              // the dome
             Loot.SetValue(go, ValuableVolume.Type.VeryTall, Plugin.HappyValueMin.Value, Plugin.HappyValueMax.Value, DisplayName);
+            go.AddComponent<Settle>();                 // a spot it really fits (big loot ends up in walls)
             go.AddComponent<YouMustBeHappy>();
             Loot.Register(go, Plugin.HappySpawns.Value);
         }

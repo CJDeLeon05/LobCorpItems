@@ -47,7 +47,8 @@ namespace LobCorpItems
 
             Loot.FitBox(box, new Bounds(new Vector3(0f, 0.22f, 0f) * Scale, new Vector3(0.9f, 0.44f, 0.43f) * Scale));        // the cabinet
             Loot.AddBox(box, new Bounds(new Vector3(0f, 0.58f, 0f) * Scale, new Vector3(0.9f, 0.3f, 0.32f) * Scale));         // the tubes' housing
-            Loot.SetValue(go, ValuableVolume.Type.VeryTall, Plugin.ClockValueMin.Value, Plugin.ClockValueMax.Value, DisplayName);
+            Loot.SetValue(go, ValuableVolume.Type.Wide, Plugin.ClockValueMin.Value, Plugin.ClockValueMax.Value, DisplayName);
+            go.AddComponent<Settle>();                 // a spot it really fits (big loot ends up in walls)
             go.AddComponent<BackwardClock>();
             Loot.Register(go, Plugin.ClockSpawns.Value);
         }
@@ -426,29 +427,35 @@ namespace LobCorpItems
                 instance.steamId = cranker ? cranker.steamID : null;
                 instance.isMe = me;
                 instance.startScene = SceneManager.GetActiveScene().handle;
+                Plugin.Log.LogInfo($"Backward Clock: {(cranker ? cranker.playerName : "nobody")} turned it last and stays behind{(me ? " (that's this player)" : "")}.");
             }
 
-            int levelScene;
+            int levelScene, tries; float nextTry;
             void Update()
             {
                 int scene = SceneManager.GetActiveScene().handle;
                 if (!arrived)
                 {
-                    if (scene == startScene) return;
+                    if (scene == startScene || SceneManager.GetActiveScene().name == "Reload") return;   // not there yet (the game passes through a loading scene)
                     if (!LevelGenerator.Instance || !LevelGenerator.Instance.Generated) return;
                     if (!SemiFunc.RunIsLevel()) { Destroy(gameObject); return; }      // it went somewhere else (the arena, the lobby)
                     arrived = true; arrivedAt = Time.time; levelScene = scene;
+                    Plugin.Log.LogInfo("Backward Clock: back at the start of the level.");
                     return;
                 }
                 if (scene != levelScene) { Destroy(gameObject); return; }               // the next level: done with it
 
                 var me = PlayerAvatar.instance;
-                if (isMe && !done && me && me.spawned && Time.time - arrivedAt > 3f)
+                // the one who stayed behind dies here: tried until it takes (the level may still be settling the first time)
+                if (isMe && !done && me && me.spawned && Time.time - arrivedAt > 3f && Time.time >= nextTry)
                 {
-                    done = true;
-                    if (!me.deadSet)
+                    if (me.deadSet) { done = true; Plugin.Log.LogInfo("Backward Clock: you stayed behind, and died."); }
+                    else if (tries >= 15) { done = true; Plugin.Log.LogWarning("Backward Clock: couldn't kill the one who stayed behind."); }
+                    else
                     {
-                        Tell.Local("You stayed behind.", 5f);
+                        if (tries == 0) Tell.Local("You stayed behind.", 5f);
+                        tries++; nextTry = Time.time + 1f;
+                        Plugin.Log.LogInfo($"Backward Clock: killing the one who stayed behind (try {tries}).");
                         me.PlayerDeath(-1);
                     }
                 }

@@ -39,6 +39,7 @@ namespace LobCorpItems
             Loot.FitBox(box, new Bounds(new Vector3(0f, 0.45f, 0f), new Vector3(0.78f, 0.9f, 0.78f)));          // its body
             Loot.AddBox(box, new Bounds(new Vector3(0f, 1.31f, 0f), new Vector3(1.0f, 0.95f, 1.0f)));           // its head
             Loot.SetValue(go, ValuableVolume.Type.VeryTall, Plugin.MaidenValueMin.Value, Plugin.MaidenValueMax.Value, DisplayName);
+            go.AddComponent<Settle>();                 // a spot it really fits (big loot ends up in walls)
             go.AddComponent<WeCanChangeAnything>();
             Loot.Register(go, Plugin.MaidenSpawns.Value);
         }

@@ -33,6 +33,8 @@ namespace LobCorpItems
             Loot.AddBox(box, new Bounds(new Vector3(0f, Height / 2f, 0f), new Vector3(0.24f * Size, Height, 0.12f * Size)));  // post
 
             Loot.SetValue(go, ValuableVolume.Type.Big, Plugin.OneSinValueMin.Value, Plugin.OneSinValueMax.Value, DisplayName);
+
+            go.AddComponent<Settle>();                 // a spot it really fits (big loot ends up in walls)
             go.AddComponent<OneSin>();
             Loot.Register(go, Plugin.OneSinSpawns.Value);
         }

@@ -1,3 +1,8 @@
+- **0.13.3**
+    - Backward Clock: it turns up in wide spots (where the game puts its griffin statue and piano) instead of tall, narrow ones.
+    - The big ones (Backward Clock, You Must Be Happy, We Can Change Anything, Flesh Idol, Mirror of Adjustment, One Sin): if a level puts one somewhere it doesn't fit, like half in a wall or tipped on stairs, it's moved to a spot where it does.
+    - Backward Clock: whoever turned it last now dies in the restarted level, as they should. Sometimes they lived.
+    - Red Shoes: on your feet your leg goes in at the heel, not the toe, and the shoes don't sink into the floor when you walk.
 - **0.13.2**
     - Heart of Aspiration and Notes from a Crazed Researcher: one of each per run. Once someone buys one, the shop won't stock it again.
 - **0.13.1**

@@ -54,6 +54,7 @@ namespace LobCorpItems
             Loot.FitBox(box, new Bounds(new Vector3(0f, 0.85f, -0.22f), new Vector3(0.96f, 1.69f, 0.45f)));   // the mirror, leaning back
             Loot.AddBox(box, new Bounds(new Vector3(0f, 0.42f, 0.2f), new Vector3(0.6f, 0.84f, 0.45f)));       // its leg
             Loot.SetValue(go, ValuableVolume.Type.Tall, Plugin.MirrorValueMin.Value, Plugin.MirrorValueMax.Value, DisplayName);
+            go.AddComponent<Settle>();                 // a spot it really fits (big loot ends up in walls)
             go.AddComponent<MirrorOfAdjustment>();
             Loot.Register(go, Plugin.MirrorSpawns.Value);
         }

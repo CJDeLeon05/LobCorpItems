@@ -40,6 +40,7 @@ namespace LobCorpItems
             Loot.AddBox(box, new Bounds(new Vector3(0f, Centre, 0f), new Vector3(0.7f, 0.12f, 0.1f)));                   // arms
             Loot.AddBox(box, new Bounds(new Vector3(0f, Centre - 0.08f, 0.02f), new Vector3(0.4f, 0.45f, 0.3f)));        // the mass
             Loot.SetValue(go, ValuableVolume.Type.Tall, Plugin.IdolValueMin.Value, Plugin.IdolValueMax.Value, DisplayName);
+            go.AddComponent<Settle>();                 // a spot it really fits (big loot ends up in walls)
             go.AddComponent<FleshIdol>();
             Loot.Register(go, Plugin.IdolSpawns.Value);
         }

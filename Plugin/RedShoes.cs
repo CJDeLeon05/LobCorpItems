@@ -19,6 +19,7 @@ namespace LobCorpItems
         const string Mesh = "redshoe";
         const float ShoeLength = 0.24f, ShoeWidth = 0.102f;    // the model, in metres
         const float Size = 1.5f;                                // how much bigger than the model they are, on the floor and on the feet
+        const float HeelToLeg = 0.06f * Size;      // from the heel's opening to the shoe's middle (its model's origin)
 
         static Material material;
 
@@ -329,6 +330,7 @@ namespace LobCorpItems
             public GameObject shoe;
             public Transform anchor;           // the game's attachment point for foot cosmetics
             public Renderer reference;         // the foot's own model, if found: its layer and visibility are copied
+            public Vector3 local;              // where it hangs on the anchor, as fitted
         }
 
         readonly List<Foot> feet = new List<Foot>();
@@ -403,6 +405,11 @@ namespace LobCorpItems
             float relR = Vector3.Dot(rel, right), relF = Vector3.Dot(rel, fwd);
             if (meshes.Count == 0 || Mathf.Abs(relR) > 0.2f || Mathf.Abs(relF) > 0.2f) { relR = 0.07f * (rightSide ? 1f : -1f); relF = 0f; }
             if (meshes.Count == 0 || Mathf.Abs(rel.y) > 0.15f) rel.y = 0f;
+            // front to back: the leg goes in at the heel. The leg's model reaches back from the foot, so its middle sat
+            // the shoe too far back (the leg stepped in at the toe): line the heel's opening up with where the leg hangs
+            // from instead, and let the toe stick out in front.
+            relF = Vector3.Dot(anchor.position - p.transform.position, fwd) + HeelToLeg;
+            if (Mathf.Abs(relF) > 0.3f) relF = HeelToLeg;
             centre = p.transform.position + right * relR + fwd * relF + Vector3.up * rel.y;
             // A sensible size if the foot couldn't be measured (or measured silly).
             if (len < 0.04f || len > 0.6f) len = 0.16f;
@@ -416,7 +423,7 @@ namespace LobCorpItems
             // the foot itself, exactly as the game's own foot cosmetics do.
             shoe.transform.SetPositionAndRotation(centre, Quaternion.LookRotation(fwd));
             shoe.transform.SetParent(anchor, true);
-            var foot = new Foot { shoe = shoe, anchor = anchor, reference = meshes.Count > 0 ? meshes[0] : null };
+            var foot = new Foot { shoe = shoe, anchor = anchor, reference = meshes.Count > 0 ? meshes[0] : null, local = shoe.transform.localPosition };
             feet.Add(foot);
             Plugin.Log.LogInfo($"Red Shoes on {p.name} {type}: anchor \"{anchor.name}\", foot meshes [{string.Join(", ", meshes.ConvertAll(r => r.name))}], at {centre - p.transform.position} from the player, foot {len:F3} x {wid:F3} m, shoe scale {shoe.transform.localScale}.");
             Show(foot);
@@ -425,7 +432,18 @@ namespace LobCorpItems
         void LateUpdate()
         {
             if (!wearer) return;
-            foreach (var f in feet) Show(f);
+            foreach (var f in feet) { Ground(f); Show(f); }
+        }
+
+        /// <summary>It hangs on the leg, which swings as they walk: never let it sink below what they stand on (fitted
+        /// mid-step, it hung low and went into the floor each time that foot came down).</summary>
+        void Ground(Foot f)
+        {
+            if (!f.shoe) return;
+            var t = f.shoe.transform;
+            t.localPosition = f.local;
+            float floor = wearer.transform.position.y;
+            if (t.position.y < floor) t.position += Vector3.up * (floor - t.position.y);
         }
 
         /// <summary>Seen as the foot is: hidden when the game hides it, shadow-only when the foot is (your own feet in
