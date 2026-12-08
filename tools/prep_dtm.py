@@ -1,10 +1,10 @@
-"""Everything Don't Touch Me needs, from Lob Corp's art (plain Python: Pillow, numpy):
+"""Everything Don't Touch Me needs, from Lob Corp's art (plain Python: Pillow, numpy, scipy):
 
     python tools/prep_dtm.py
 
   assets/dtm.mesh, dtm_button.mesh, dtm_albedo.png   the yellow box (its drawing on the front, plain sides) and the big
                                                      red BUTTON on top, apart so it can be pushed down
-  assets/dtm_crack.png      a cracked screen, white lines on clear
+  assets/dtm_crack.png      a cracked screen: shards, bevelled cracks, a crushed spot, on clear
   assets/dtm_crash.png      the screen it leaves you with at the very end
   assets/dtm_press.adpcm, dtm_crack.adpcm, dtm_crash.adpcm   a clunky press, breaking glass, a stuttering crash
 """
@@ -64,7 +64,10 @@ class M:
     def __init__(s): s.v, s.i = [], []
     def quad(s, ps, uvs, n=None, centre=None):
         ps = [np.array(p, float) for p in ps]
-        if n is None: n = [np.cross(ps[1] - ps[0], ps[2] - ps[0])] * 4
+        if n is None:                        # the face's own normal, pointing away from the centre
+            f = np.cross(ps[1] - ps[0], ps[2] - ps[0])
+            if np.dot(f, sum(ps) / 4 - np.array(centre)) < 0: f = -f
+            n = [f] * 4
         n = [np.array(x) / np.linalg.norm(x) for x in n]
         b = len(s.v)
         for p, uv, nn in zip(ps, uvs, n): s.v.append((p, nn, uv))
@@ -117,34 +120,10 @@ for k in range(N):
     bt.quad([r0, r1, mid, mid], [cu(r0), cu(r1), cu(mid), cu(mid)], n=[(0, 1, 0)] * 4, centre=(0, H, 0))
 bt.save("dtm_button")
 
-# ---------------------------------------------------------------- the cracked screen
-SW, SH = 1600, 900
-img = Image.new("L", (SW * 2, SH * 2), 0); d = ImageDraw.Draw(img)
-cx, cy = SW * 2 * 0.42, SH * 2 * 0.46
-def crack(x, y, ang, length, width, depth):
-    pts = [(x, y)]
-    for _ in range(int(length / 30)):
-        ang += rng.normal(0, 0.18)
-        x += math.cos(ang) * 30; y += math.sin(ang) * 30
-        pts.append((x, y))
-        if depth < 3 and rng.random() < 0.06:
-            crack(x, y, ang + rng.choice([-1, 1]) * rng.uniform(0.4, 1.0), length * rng.uniform(0.2, 0.45), max(1, width - 1), depth + 1)
-    d.line(pts, fill=255, width=width)
-for k in range(17):
-    crack(cx, cy, 2 * math.pi * k / 17 + rng.normal(0, 0.12), rng.uniform(1200, 2600), 4, 0)
-for r in (90, 190, 330, 520):           # the rings round where it hit
-    pts = []
-    for k in range(40):
-        a = 2 * math.pi * k / 40
-        rr = r * rng.uniform(0.85, 1.15)
-        pts.append((cx + math.cos(a) * rr, cy + math.sin(a) * rr * 0.9))
-    for k in range(40):
-        if rng.random() < 0.7: d.line([pts[k], pts[(k + 1) % 40]], fill=200, width=3)
-d.ellipse((cx - 40, cy - 40, cx + 40, cy + 40), fill=150)
-alpha = img.resize((SW, SH), Image.LANCZOS)
-alpha = Image.fromarray(np.maximum(np.array(alpha), np.array(alpha.filter(ImageFilter.GaussianBlur(3))) // 3).astype(np.uint8))
-crackimg = Image.merge("RGBA", (Image.new("L", (SW, SH), 235), Image.new("L", (SW, SH), 240), Image.new("L", (SW, SH), 245), alpha))
-crackimg.save(os.path.join(ASSETS, "dtm_crack.png"))
+# ---------------------------------------------------------------- the cracked screen (tools/crack3d.py, numpy + scipy)
+sys.path.insert(0, HERE)
+from crack3d import make as make_crack
+make_crack().save(os.path.join(ASSETS, "dtm_crack.png"))
 
 # ---------------------------------------------------------------- the last screen
 def font(size, bold=False):

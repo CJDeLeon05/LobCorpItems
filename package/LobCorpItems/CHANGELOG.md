@@ -1,3 +1,5 @@
+- **0.13.2**
+    - Heart of Aspiration and Notes from a Crazed Researcher: one of each per run. Once someone buys one, the shop won't stock it again.
 - **0.13.1**
     - You Must Be Happy: everyone can now see its YES/NO screen, not just the one inside.
     - You Must Be Happy: you can walk into it instead of having to jump up onto its floor.

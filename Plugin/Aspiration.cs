@@ -114,6 +114,11 @@ namespace LobCorpItems
             value.valueMin = lo / 4f;                          // the shop shows four times the stored value
             value.valueMax = Mathf.Max(lo, hi) / 4f;
             item.value = value;
+            // one per run: once bought (the save keeps count) the shop never stocks it again
+            item.maxAmountInShop = 1;
+            item.maxAmount = Mathf.Max(item.maxAmount, 1);
+            item.maxPurchase = true;
+            item.maxPurchaseAmount = 1;
             Object.DontDestroyOnLoad(item); Object.DontDestroyOnLoad(value);
             go.GetComponent<ItemAttributes>().item = item;
             go.AddComponent<Aspiration>().kind = kind;
