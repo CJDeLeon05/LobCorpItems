@@ -9,6 +9,8 @@
     - Red Shoes: 1.5 times bigger, and they look the same on your feet as on the floor (they used to be stretched flat). The FitOnFoot setting is gone.
     - Red Shoes: a player can only wear one pair at a time.
     - Don't Touch Me isn't always what it looks like.
+    - Don't Touch Me: the box is lit properly now instead of looking almost black.
+    - Don't Touch Me: the cracked screen looks like real broken glass.
 - **0.13.0**
     - New: Apocalypse Bird's Eggs (Big Bird, Long Bird and Small Bird). A level has all three or none (ChancePerLevel). They break as easily as a potion. Break one and everyone sees that bird's page of the story; break all three in one level and you'll find out.
 - **0.12.5**
