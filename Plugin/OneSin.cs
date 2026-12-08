@@ -147,6 +147,7 @@ namespace LobCorpItems
         // ------------------------------------------------------------------ confession (each player's own game)
 
         float kneeling;
+        bool confessed;      // already confessed once while kneeling this time
 
         void Update()
         {
@@ -160,13 +161,21 @@ namespace LobCorpItems
             bool confessing = me && pc && cam && !me.isDisabled && !me.isTumbling && pc.Crouching
                               && cam.transform.forward.y < -0.6f                      // looking down, about 37 degrees or more
                               && Near(me.transform.position);
-            if (!confessing) { kneeling = 0f; return; }
+            if (!confessing) { kneeling = 0f; confessed = false; return; }
 
+            // the first confession comes quickly; keep kneeling and the next ones take longer
             kneeling += Time.deltaTime;
-            if (kneeling < Plugin.OneSinKneelSeconds.Value) return;
-            kneeling = 0f;
+            if (kneeling < (confessed ? Plugin.OneSinKneelSeconds.Value : Plugin.OneSinFirstSeconds.Value)) return;
+            kneeling = 0f; confessed = true;
 
-            if (me.playerHealth) me.playerHealth.Heal(Plugin.OneSinHeal.Value, true);   // our own player: no RPC needed
+            var hp = me.playerHealth;
+            if (hp && hp.health < hp.maxHealth) hp.Heal(Plugin.OneSinHeal.Value, true);   // our own player: no RPC needed
+            else if (hp)
+            {
+                // full already: the game's heal does nothing then, not even its flash, so show the confession anyway
+                if (CameraGlitch.Instance) CameraGlitch.Instance.PlayShortHeal();
+                hp.SetMaterialGreen();
+            }
             pc.EnergyCurrent = pc.EnergyStart;
             Assets.Play(Assets.LoadSound(Confess), transform, 0.8f, 12f);
             Tell.Local("Your sins are forgiven.");

@@ -18,6 +18,7 @@ namespace LobCorpItems
         internal const string DisplayName = "Red Shoes";
         const string Mesh = "redshoe";
         const float ShoeLength = 0.24f, ShoeWidth = 0.102f;    // the model, in metres
+        const float Size = 1.5f;                                // how much bigger than the model they are, on the floor and on the feet
 
         static Material material;
 
@@ -65,10 +66,10 @@ namespace LobCorpItems
             foreach (var side in new[] { 1f, -1f })
             {
                 var s = Shoe(pair.transform, side);
-                s.transform.localPosition = new Vector3(0.068f * side, 0f, 0f);
+                s.transform.localPosition = new Vector3(0.068f * Size * side, 0f, 0f);
                 s.layer = go.layer;
             }
-            Loot.FitBox(box, new Bounds(new Vector3(0f, 0.03f, 0f), new Vector3(0.25f, 0.06f, 0.25f)));
+            Loot.FitBox(box, new Bounds(new Vector3(0f, 0.03f * Size, 0f), new Vector3(0.25f, 0.06f, 0.25f) * Size));
             Loot.SetValue(go, ValuableVolume.Type.Small, Plugin.ShoesValueMin.Value, Plugin.ShoesValueMax.Value, DisplayName);
             go.AddComponent<RedShoes>();
             Loot.Register(go, Plugin.ShoesSpawn.Value);
@@ -98,7 +99,7 @@ namespace LobCorpItems
         {
             var s = new GameObject(side > 0 ? "Red Shoe R" : "Red Shoe L");
             s.transform.SetParent(parent, false);
-            s.transform.localScale = new Vector3(side, 1f, 1f);
+            s.transform.localScale = new Vector3(side * Size, Size, Size);
             s.AddComponent<MeshFilter>().sharedMesh = Assets.LoadMesh(Mesh);
             s.AddComponent<MeshRenderer>().sharedMaterial = material;
             return s;
@@ -124,9 +125,14 @@ namespace LobCorpItems
             colliders = GetComponentsInChildren<Collider>(true);
             var model = transform.Find("Red Shoes Model");
             pairRenderers = model ? model.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+            if (!All.Contains(this)) All.Add(this);
         }
 
         static bool IsHost => SemiFunc.IsMasterClientOrSingleplayer();
+
+        /// <summary>Every pair in the level: one pair to a player, never two.</summary>
+        static readonly List<RedShoes> All = new List<RedShoes>();
+        static bool Shod(PlayerAvatar p) { All.RemoveAll(s => !s); return p && All.Exists(s => s.wearer == p); }
 
         void Send(string rpc, params object[] args)
         {
@@ -144,9 +150,10 @@ namespace LobCorpItems
             if (!grab) return;
             if (!wearer)
             {
-                if (grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
-                // Holding them, you can just put them on.
-                if (grab.grabbedLocal && SemiFunc.RunIsLevel() && PlayerAvatar.instance && PlayerAvatar.instance.photonView
+                bool shod = Shod(PlayerAvatar.instance);
+                if (grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, shod ? DisplayName : Hint);
+                // Holding them, you can just put them on (unless you're wearing a pair already).
+                if (!shod && grab.grabbedLocal && SemiFunc.RunIsLevel() && PlayerAvatar.instance && PlayerAvatar.instance.photonView
                     && PlayerController.instance && PlayerController.instance.InputDisableTimer <= 0f && SemiFunc.InputDown(InputKey.Interact))
                     Send(nameof(PutOnRPC), PlayerAvatar.instance.photonView.ViewID);
                 if (!SemiFunc.RunIsLevel()) return;
@@ -177,7 +184,7 @@ namespace LobCorpItems
         void HeldTooLong()
         {
             var holder = grab.playerGrabbing.Count > 0 && grab.playerGrabbing[0] ? grab.playerGrabbing[0].playerAvatar : null;
-            if (!holder || holder != heldBy) { heldBy = holder; heldFor = 0f; return; }
+            if (!holder || holder != heldBy || Shod(holder)) { heldBy = holder; heldFor = 0f; return; }
             float limit = Plugin.ShoesHoldSeconds.Value;
             if (limit <= 0f || (heldFor += Time.deltaTime) < limit) return;
             heldBy = null; heldFor = 0f;
@@ -221,9 +228,9 @@ namespace LobCorpItems
             foreach (var id in seenBy)
             {
                 var p = SemiFunc.PlayerAvatarGetFromPhotonID(id);
-                if (p && !p.isDisabled && p.gameObject.activeInHierarchy && p.photonView) pick.Add(p);
+                if (p && !p.isDisabled && p.gameObject.activeInHierarchy && p.photonView && !Shod(p)) pick.Add(p);
             }
-            if (pick.Count == 0) { chooseIn = 2f; return; }                        // all of them dead: wait for someone
+            if (pick.Count == 0) { chooseIn = 2f; return; }                        // all of them dead or shod already: wait for someone
             Send(nameof(WearRPC), pick[Random.Range(0, pick.Count)].photonView.ViewID);
         }
 
@@ -237,7 +244,7 @@ namespace LobCorpItems
         {
             if (!IsHost || wearer) return;
             var p = SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID);
-            if (p && !p.isDisabled && p.photonView) Send(nameof(WearRPC), playerViewID);
+            if (p && !p.isDisabled && p.photonView && !Shod(p)) Send(nameof(WearRPC), playerViewID);
         }
 
         [PunRPC]
@@ -282,7 +289,7 @@ namespace LobCorpItems
         {
             if (GameManager.Multiplayer() && !SemiFunc.MasterOnlyRPC(info)) return;
             var p = SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID);
-            if (!p || wearer) return;
+            if (!p || wearer || Shod(p)) return;
             wearer = p; lastFeet = Vector3.zero;
             foreach (var c in colliders) if (c) c.enabled = false;
             foreach (var r in pairRenderers) if (r) r.enabled = false;
@@ -313,7 +320,7 @@ namespace LobCorpItems
             if (IsHost && grab) grab.OverrideKinematic(0f);
         }
 
-        void OnDestroy() => ClearFeet();
+        void OnDestroy() { All.Remove(this); ClearFeet(); }
 
         // ------------------------------------------------------------------ the shoes on the feet (every player's game)
 
@@ -403,9 +410,7 @@ namespace LobCorpItems
 
             var shoe = Shoe(null, side);
             shoe.name = "Red Shoe (worn) " + type;
-            float k = Plugin.ShoesFit.Value;
-            float sx = wid * k / ShoeWidth, sz = len * k / ShoeLength;
-            shoe.transform.localScale = new Vector3(side * sx, Mathf.Min(sx, sz), sz);
+            // the same shoe at the same size as on the floor (stretched to the semibot's round foot, it was a flat red blob)
 
             // Put it on the foot, then hang it on the foot's attachment point, so it moves (and casts its shadow) with
             // the foot itself, exactly as the game's own foot cosmetics do.

@@ -3,6 +3,12 @@
     - You Must Be Happy: you can walk into it instead of having to jump up onto its floor.
     - Flesh Idol: its hint now says to hold [E] to pray.
     - Don't Touch Me: with your arms gone you can't take things out of your inventory or hold up the map.
+    - Luminous Bracelet: it now works from your inventory, like the Heart of Aspiration, instead of being put on with [E]. Taking it out of your inventory while hurt counts as taking it off.
+    - Luminous Bracelet: a turquoise glow closes in from the edges of your screen while it has nothing left to heal.
+    - One Sin and Hundreds of Good Deeds: a confession heals 10 health (was 5), and the first one comes after 2 seconds of kneeling (FirstConfessSeconds); the ones after still take 6. It also shows the heal flash when you're already at full health. The heal setting is now HealAmount.
+    - Red Shoes: 1.5 times bigger, and they look the same on your feet as on the floor (they used to be stretched flat). The FitOnFoot setting is gone.
+    - Red Shoes: a player can only wear one pair at a time.
+    - Don't Touch Me isn't always what it looks like.
 - **0.13.0**
     - New: Apocalypse Bird's Eggs (Big Bird, Long Bird and Small Bird). A level has all three or none (ChancePerLevel). They break as easily as a potion. Break one and everyone sees that bird's page of the story; break all three in one level and you'll find out.
 - **0.12.5**

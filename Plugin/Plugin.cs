@@ -18,14 +18,14 @@ namespace LobCorpItems
         internal static ConfigEntry<bool> OneSinSpawns;
         internal static ConfigEntry<int> OneSinValueMin, OneSinValueMax;
         internal static ConfigEntry<float> OneSinHover;
-        internal static ConfigEntry<float> OneSinRange, OneSinKneelSeconds;
+        internal static ConfigEntry<float> OneSinRange, OneSinKneelSeconds, OneSinFirstSeconds;
         internal static ConfigEntry<int> OneSinHeal, MaidenDamage;
         internal static ConfigEntry<float> OneSinHymnVolume;
 
         // ---- O-04-08 The Red Shoes ----------------------------------------------------------------
         internal static ConfigEntry<bool> ShoesSpawn;
         internal static ConfigEntry<int> ShoesValueMin, ShoesValueMax;
-        internal static ConfigEntry<float> ShoesFit, ShoesDelayMin, ShoesDelayMax, ShoesSightRange, ShoesHoldSeconds, ShoesMutterMin, ShoesMutterMax;
+        internal static ConfigEntry<float> ShoesDelayMin, ShoesDelayMax, ShoesSightRange, ShoesHoldSeconds, ShoesMutterMin, ShoesMutterMax;
 
         // ---- T-09-09 Theresia ---------------------------------------------------------------------
         internal static ConfigEntry<bool> TheresiaSpawns;
@@ -85,8 +85,9 @@ namespace LobCorpItems
             OneSinValueMax = Config.Bind(s, "ValueMax", 6000, "Highest value. Takes effect after a restart.");
             OneSinHover = Config.Bind(s, "HoverHeight", 1.05f, "How high above the floor his lowest point floats (metres). He is about 1.1 m tall.");
             OneSinRange = Config.Bind(s, "Range", 3f, "How close you must be to confess (metres).");
-            OneSinKneelSeconds = Config.Bind(s, "ConfessSeconds", 6f, "How long you must crouch and look down for each confession; keep kneeling to confess again.");
-            OneSinHeal = Config.Bind(s, "Heal", 5, "Health restored by a confession (stamina is refilled too).");
+            OneSinFirstSeconds = Config.Bind(s, "FirstConfessSeconds", 2f, "How long you must crouch and look down for your first confession.");
+            OneSinKneelSeconds = Config.Bind(s, "ConfessSeconds", 6f, "Keep kneeling after that and you confess again this often.");
+            OneSinHeal = Config.Bind(s, "HealAmount", 10, "Health restored by a confession (stamina is refilled too).");
             OneSinHymnVolume = Config.Bind(s, "HymnVolume", 0.6f, new ConfigDescription("Volume of his hymn.", new AcceptableValueRange<float>(0f, 1f)));
 
             const string r = "The Red Shoes";
@@ -99,7 +100,6 @@ namespace LobCorpItems
             ShoesHoldSeconds = Config.Bind(r, "HoldSeconds", 20f, "Hold them this many seconds without letting go and they go on your feet (0 = never).");
             ShoesMutterMin = Config.Bind(r, "SpeakEveryMin", 45f, "While wearing them, the wearer says something every this many seconds at least...");
             ShoesMutterMax = Config.Bind(r, "SpeakEveryMax", 90f, "...and at most this.");
-            ShoesFit = Config.Bind(r, "FitOnFoot", 1.15f, "How big the worn shoes are against the player's foot (1 = the foot's own size).");
 
             const string t = "Theresia";
             TheresiaSpawns = Config.Bind(t, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");

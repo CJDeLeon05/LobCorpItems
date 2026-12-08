@@ -146,11 +146,147 @@ namespace LobCorpItems
             grab = GetComponent<PhysGrabObject>();
             view = GetComponent<PhotonView>();
             button = transform.Find("Don't Touch Me Model/Button");
+            var model = transform.Find("Don't Touch Me Model");
+            real = model ? model.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
+        }
+
+        // ------------------------------------------------------------------ the disguise (each player's own game)
+        // Once you've seen the real box, the next time it's off your screen it looks like a small valuable from the
+        // level, standing where the box stands, until it's pressed. Only the looks change: it's still the box (and
+        // still worth nothing, so it never shows a price). Everyone who's seen it sees the same thing.
+
+        Renderer[] real;
+        GameObject disguise;
+        bool seen, disguised, triedDisguise, fooled;
+        float seenTimer;
+
+        /// <summary>Whether it fools this player: every other player, so with two or more of you someone always sees the
+        /// real box (players in the same order in every game, by their network id, and which half by this box's id).
+        /// Alone, it's a coin flip per box.</summary>
+        bool Fooled(PlayerAvatar me)
+        {
+            var ids = new List<int>();
+            foreach (var p in SemiFunc.PlayerGetList()) if (p && p.photonView) ids.Add(p.photonView.ViewID);
+            ids.Sort();
+            int rank = me.photonView ? Mathf.Max(0, ids.IndexOf(me.photonView.ViewID)) : 0;
+            int box = view ? Mathf.Abs(view.ViewID) : 0;
+            return (rank + box) % 2 == 0;
+        }
+
+        void Disguise()
+        {
+            var me = PlayerAvatar.instance;
+            var cam = CameraUtils.Instance ? CameraUtils.Instance.MainCamera : Camera.main;
+            if (!me || !cam || !grab) return;
+            bool onScreen = OnScreen(cam, out float dist);
+            if (!seen)
+            {
+                if ((seenTimer -= Time.deltaTime) > 0f) return;
+                seenTimer = 0.25f;
+                if (onScreen && dist < 12f && Clear(cam, me)) { seen = true; fooled = Fooled(me); }
+                return;
+            }
+            if (!fooled || disguised || onScreen || grab.playerGrabbing.Count > 0) return;
+            if (!disguise && !triedDisguise) { triedDisguise = true; disguise = MakeDisguise(); }
+            if (!disguise) return;
+            Show(true);
+        }
+
+        void Show(bool fake)
+        {
+            disguised = fake;
+            foreach (var r in real) if (r) r.enabled = !fake;
+            if (disguise) disguise.SetActive(fake);
+        }
+
+        bool OnScreen(Camera cam, out float dist)
+        {
+            Vector3 c = grab.centerPoint;
+            dist = Vector3.Distance(cam.transform.position, c);
+            Vector3 vp = cam.WorldToViewportPoint(c);
+            return vp.z > 0f && vp.x > -0.1f && vp.x < 1.1f && vp.y > -0.1f && vp.y < 1.1f;
+        }
+
+        bool Clear(Camera cam, PlayerAvatar me)
+        {
+            Vector3 from = cam.transform.position, d = grab.centerPoint - from;
+            foreach (var hit in Physics.RaycastAll(from, d, d.magnitude, SemiFunc.LayerMaskGetVisionObstruct(), QueryTriggerInteraction.Ignore))
+            {
+                if (hit.transform.IsChildOf(transform) || hit.transform.IsChildOf(me.transform)) continue;
+                return false;
+            }
+            return true;
+        }
+
+        /// <summary>A copy of the looks of a small valuable in this level, about the box's size, its bottom on the box's
+        /// bottom. The same pick in every game: the candidates sorted by name, chosen by this box's network id.</summary>
+        GameObject MakeDisguise()
+        {
+            var picks = new List<(string name, ValuableObject v, Bounds b)>();
+            foreach (var v in Object.FindObjectsByType<ValuableObject>(FindObjectsSortMode.None))
+            {
+                if (!v || !v.gameObject.activeInHierarchy) continue;
+                if (!Measure(v.transform, out var b)) continue;
+                float wide = Mathf.Max(b.size.x, b.size.z), tall = b.size.y;
+                // close to the box (0.28 wide, 0.34 tall with its button): never much bigger, not tiny
+                if (wide > BoxW * 1.5f || tall > (BoxH + ButtonH) * 1.5f || Mathf.Max(wide, tall) < 0.18f) continue;
+                string name = v.name.Replace("(Clone)", "").Trim();
+                if (!picks.Exists(x => x.name == name)) picks.Add((name, v, b));
+            }
+            if (picks.Count == 0) { Plugin.Log.LogInfo("Don't Touch Me: no small valuable near its size in this level to look like."); return null; }
+            picks.Sort((x, y) => string.CompareOrdinal(x.name, y.name));
+            int id = view ? Mathf.Abs(view.ViewID) : 0;
+            var (pickName, src, bounds) = picks[id % picks.Count];
+
+            var holder = new GameObject("Don't Touch Me Disguise") { layer = gameObject.layer };
+            holder.transform.SetParent(transform, false);
+            var inner = new GameObject(pickName) { layer = gameObject.layer };
+            inner.transform.SetParent(holder.transform, false);
+            inner.transform.localPosition = new Vector3(-bounds.center.x, -bounds.min.y, -bounds.center.z);
+            var root = src.transform;
+            foreach (var r in src.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (!r.enabled || !mf || !mf.sharedMesh) continue;
+                var g = new GameObject(r.name) { layer = gameObject.layer };
+                g.transform.SetParent(inner.transform, false);
+                g.transform.localPosition = root.InverseTransformPoint(r.transform.position);
+                g.transform.localRotation = Quaternion.Inverse(root.rotation) * r.transform.rotation;
+                var rs = root.lossyScale;
+                g.transform.localScale = new Vector3(r.transform.lossyScale.x / rs.x, r.transform.lossyScale.y / rs.y, r.transform.lossyScale.z / rs.z);
+                g.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
+                var copy = g.AddComponent<MeshRenderer>();
+                copy.sharedMaterials = r.sharedMaterials;
+                copy.shadowCastingMode = r.shadowCastingMode;
+            }
+            holder.SetActive(false);
+            Plugin.Log.LogInfo($"Don't Touch Me: for players who've seen it, it looks like {pickName} ({picks.Count} to pick from).");
+            return holder;
+        }
+
+        /// <summary>Its looks' extent, in its own space (unrotated).</summary>
+        static bool Measure(Transform root, out Bounds b)
+        {
+            b = default; bool any = false;
+            foreach (var r in root.GetComponentsInChildren<MeshRenderer>(false))
+            {
+                var mf = r.GetComponent<MeshFilter>();
+                if (!r.enabled || !mf || !mf.sharedMesh) continue;
+                var mb = mf.sharedMesh.bounds;
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = r.transform.TransformPoint(new Vector3(i % 2 == 0 ? mb.min.x : mb.max.x, (i / 2) % 2 == 0 ? mb.min.y : mb.max.y, i / 4 == 0 ? mb.min.z : mb.max.z));
+                    var l = root.InverseTransformPoint(c);
+                    if (!any) { b = new Bounds(l, Vector3.zero); any = true; } else b.Encapsulate(l);
+                }
+            }
+            return any;
         }
 
         void Update()
         {
             Tell.Tick();
+            if (SemiFunc.RunIsLevel()) Disguise();
             if (grab && grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, DisplayName);
             if (button) button.localPosition = Vector3.down * (0.03f * Mathf.Clamp01(buttonDown - Time.time) / 0.4f);
 
@@ -202,6 +338,7 @@ namespace LobCorpItems
         {
             buttonDown = Time.time + 0.4f;
             Assets.Play(Assets.LoadSound(PressSound), transform, 1f, 15f);
+            if (disguised) Show(false);      // pressed: it's the box again (till you look away once more)
             // this player pressed it: in single player there's no one else; otherwise, by our own avatar's view
             var me = PlayerAvatar.instance;
             bool mine = me && (!SemiFunc.IsMultiplayer() || (me.photonView && me.photonView.ViewID == presserViewID));

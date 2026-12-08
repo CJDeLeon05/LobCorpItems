@@ -1,18 +1,19 @@
 using System.Collections.Generic;
 using Photon.Pun;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace LobCorpItems
 {
     /// <summary>
     /// O-09-95, Luminous Bracelet: an open cuff of black metal with a turquoise stone that glows. Bought in the shop,
-    /// shelved with the health packs. Hold it and press [E] to put it on (not in the shop); it goes round the wearer's
-    /// left wrist. Its Lob Corp rules (HealthBracelet in the game's code), with REPO's 100 HP:
+    /// shelved with the health packs. It's worn while it's in your inventory (in a level, not the shop), and shows round
+    /// the wearer's left wrist. Its Lob Corp rules (HealthBracelet in the game's code), with REPO's 100 HP:
     ///   worn:                 max health +15 (the game's Fortitude +15), and 2.4 health back every 3 s
-    ///   taken off while hurt: the wearer dies
-    ///   after 15 s worn, a full 60 s at full health: the wearer dies of too much regeneration
-    /// The wearer takes it off by holding [E] with empty hands. Whoever wears it, their own game heals them and judges
-    /// them; the host moves the bracelet with them and drops it where they die.
+    ///   taken off while hurt: the wearer dies (out of the inventory, into your hand or anywhere else)
+    ///   after 15 s worn, a full 60 s at full health: the wearer dies of too much regeneration; a turquoise glow
+    ///   closes in from the edges of their screen as that minute runs out
+    /// Each wearer's own game heals them and judges them; every game shows it on the wearer's wrist.
     /// </summary>
     internal class LuminousBracelet : MonoBehaviour
     {
@@ -46,6 +47,9 @@ namespace LobCorpItems
             foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { if (!baseMat && r is MeshRenderer) baseMat = r.sharedMaterial; r.enabled = false; }
             foreach (var l in go.GetComponentsInChildren<Light>(true)) l.enabled = false;
             foreach (var ps in go.GetComponentsInChildren<ParticleSystem>(true)) { var main = ps.main; main.playOnAwake = false; }
+            var toggle = go.GetComponent<ItemToggle>();       // nothing to use: it works from the inventory
+            if (toggle) Object.DestroyImmediate(toggle);
+            if (!go.GetComponent<ItemEquippable>()) Plugin.Log.LogWarning($"{DisplayName}: its base has no inventory slot support; it needs to go in the inventory.");
 
             bandMat = Assets.MakeMaterial(baseMat, DisplayName, Assets.LoadPalette(Mesh + "_albedo"), 0.6f);
             gemMat = GemMaterial();
@@ -70,7 +74,7 @@ namespace LobCorpItems
             item.name = PrefabName;
             item.itemName = DisplayName;
             item.itemNameLocalized = null;
-            item.description = "A bracelet that gives off a soft turquoise light. It heals every wound. It must only be worn by those in true need.";
+            item.description = "A bracelet that gives off a soft turquoise light. Keep it in your inventory and it heals every wound. It must only be worn by those in true need.";
             item.itemType = SemiFunc.itemType.healthPack;     // shelved with the health packs
             item.maxAmountInShop = 1;                         // one on the shelves at most
             var value = ScriptableObject.CreateInstance<Value>();
@@ -115,80 +119,83 @@ namespace LobCorpItems
 
         PhysGrabObject grab;
         PhotonView view;
-        ItemToggle toggle;
-        Collider[] colliders;
-        Renderer[] renderers;
-        Light glow;
-        Transform stone;
-        PlayerAvatar wearer;
+        ItemEquippable equip;
+        PlayerAvatar shownOn;      // whose wrist it's drawn on, in this game
 
         void Start()
         {
             grab = GetComponent<PhysGrabObject>();
             view = GetComponent<PhotonView>();
-            toggle = GetComponent<ItemToggle>();
+            equip = GetComponent<ItemEquippable>();
             var nv = GetComponent<NotValuableObject>();
             if (nv) nv.hasHealth = false;
-            colliders = GetComponentsInChildren<Collider>(true);
-            var model = transform.Find("Luminous Bracelet Model");
-            renderers = model ? model.GetComponentsInChildren<Renderer>(true) : new Renderer[0];
-            glow = GetComponentInChildren<Light>(true);
-            stone = model ? model.Find("Stone") : null;
         }
 
-        static bool IsHost => SemiFunc.IsMasterClientOrSingleplayer();
-        static string hint, offHint;
-        static string Key => "<color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
-        static string Hint => hint ??= DisplayName + " - " + "Wear " + Key;
-        static string OffHint => offHint ??= "Taking off the bracelet... " + Key;
-
-        void Send(string rpc, params object[] args)
-        {
-            bool toHost = rpc == nameof(TakeOffAskRPC);
-            if (GameManager.Multiplayer() && view) { view.RPC(rpc, toHost ? RpcTarget.MasterClient : RpcTarget.All, args); return; }
-            switch (rpc)
-            {
-                case nameof(WearRPC): WearRPC((int)args[0]); break;
-                case nameof(TakeOffAskRPC): TakeOffAskRPC(); break;
-                case nameof(DiedRPC): DiedRPC(); break;
-                default: TakeOffRPC(); break;
-            }
-        }
+        PlayerAvatar Owner => equip && equip.isEquipped ? equip.GetOwnerPlayerAvatar() : null;
 
         void Update()
         {
             Tell.Tick();
-            if (!grab) return;
-            if (!wearer)
+            var owner = Owner;
+            if (owner && owner.deadSet) owner = null;
+            // every game: on the wearer's wrist while it's in their inventory
+            if (owner != shownOn)
             {
-                if (grab.grabbedLocal && ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
-                // [E] while holding it (the item's own use): the host puts it on whoever pressed
-                if (IsHost && toggle && toggle.toggleState)
+                OffWrist();
+                shownOn = owner;
+                if (owner)
                 {
-                    var p = SemiFunc.PlayerAvatarGetFromPhotonID(toggle.playerTogglePhotonID);
-                    toggle.ToggleItem(false);
-                    if (p && !p.isDisabled && p.photonView && SemiFunc.RunIsLevel()) Send(nameof(WearRPC), p.photonView.ViewID);
+                    PutOnWrist(owner);
+                    Assets.Play(Assets.LoadSound(EquipSound), owner.transform, 0.5f * Plugin.BraceletVolume.Value, 10f);
                 }
-                return;
             }
-            // Worn: nobody can grab it, nothing can break it.
-            grab.OverrideGrabDisable(0.2f);
-            grab.OverrideIndestructible(0.2f);
-            if (grab.grabbedLocal && PhysGrabber.instance) PhysGrabber.instance.ReleaseObject(view ? view.ViewID : -1);
-            if (IsHost && (wearer.deadSet || wearer.isDisabled || !wearer.gameObject.activeInHierarchy)) TakeOff();
-            if (wearer && wearer.isLocal) Wearing(wearer);
+            Local(owner && owner.isLocal);
             Shine();
         }
 
         // ------------------------------------------------------------------ the wearer's own game
 
-        float wornFor, healTimer, healOwed, fullFor, holdOff;
+        float wornFor, healTimer, healOwed, fullFor, offFor;
         int warned;
+        bool worn, gifted, wasWhole;
 
-        void Wearing(PlayerAvatar me)
+        void Local(bool inMine)
         {
-            var hp = me.playerHealth;
-            if (!hp || me.isDisabled || me.deadSet) return;
+            var me = PlayerAvatar.instance;
+            var hp = me ? me.playerHealth : null;
+            bool alive = me && hp && !me.deadSet && !me.isDisabled;
+            bool active = inMine && alive && SemiFunc.RunIsLevel();
+
+            if (active)
+            {
+                offFor = 0f;
+                if (!worn)
+                {
+                    worn = true;
+                    wornFor = 0f; healTimer = Plugin.BraceletHealSeconds.Value; healOwed = 0f; fullFor = 0f; warned = 0;
+                    if (!gifted) { Gift(hp, Plugin.BraceletBonus.Value); gifted = true; }
+                    Tell.Local("It heals every wound. Don't take it out of your inventory while you're hurt.", 5f);
+                }
+                Wearing(me, hp);
+                wasWhole = hp.health >= hp.maxHealth;
+                return;
+            }
+            if (!worn) return;
+            Edge.Set(0f);
+            // a moment's gap (the game moving it between slots) isn't taking it off
+            if (alive && SemiFunc.RunIsLevel() && (offFor += Time.deltaTime) < 0.3f) return;
+            worn = false;
+            if (gifted && hp) { Gift(hp, -Plugin.BraceletBonus.Value); gifted = false; }
+            // taken off (out of the inventory) in a level, alive, and hurt: it takes you
+            if (alive && SemiFunc.RunIsLevel() && !wasWhole)
+            {
+                Tell.Local("It was taken off before the healing was done.", 5f);
+                Kill(me);
+            }
+        }
+
+        void Wearing(PlayerAvatar me, PlayerHealth hp)
+        {
             float dt = Time.deltaTime;
             wornFor += dt;
 
@@ -213,26 +220,15 @@ namespace LobCorpItems
             // and there must be something to heal
             bool full = hp.health >= hp.maxHealth;
             if (wornFor >= Plugin.BraceletGraceSeconds.Value && full) fullFor += dt; else { fullFor = 0f; warned = 0; }
-            float greed = Plugin.BraceletGreedSeconds.Value;
+            float greed = Mathf.Max(1f, Plugin.BraceletGreedSeconds.Value);
+            Edge.Set(fullFor / greed);
             if (warned < 1 && fullFor > greed * 0.6f) { warned = 1; Tell.Local("The bracelet is warm. There's nothing left for it to heal.", 4f); }
             if (warned < 2 && fullFor > greed * 0.85f) { warned = 2; Tell.Local("It keeps healing. Your skin is crawling.", 4f); }
             if (fullFor >= greed)
             {
                 Tell.Local("It shall not forgive greed.", 5f);
                 Kill(me);
-                return;
             }
-
-            // taking it off: hold [E], hands empty
-            bool hands = PhysGrabber.instance && PhysGrabber.instance.grabbed;
-            bool can = SemiFunc.RunIsLevel() && !hands && PlayerController.instance && PlayerController.instance.InputDisableTimer <= 0f;
-            if (can && SemiFunc.InputHold(InputKey.Interact))
-            {
-                holdOff += dt;
-                if (ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, OffHint);
-                if (holdOff >= 1f) { holdOff = -999f; Remove(me); }
-            }
-            else if (!SemiFunc.InputHold(InputKey.Interact)) holdOff = 0f;
         }
 
         /// <summary>Its gift goes on: more health, in the same proportion as before.</summary>
@@ -245,115 +241,30 @@ namespace LobCorpItems
             if (GameManager.Multiplayer() && hp.photonView) hp.photonView.RPC("UpdateHealthRPC", RpcTarget.Others, hp.health, hp.maxHealth, false, false);
         }
 
-        void Remove(PlayerAvatar me)
-        {
-            var hp = me.playerHealth;
-            bool whole = hp && hp.health >= hp.maxHealth;
-            if (!whole)
-            {
-                Tell.Local("It was taken off before the healing was done.", 5f);
-                Kill(me);
-                return;
-            }
-            if (hp) Gift(hp, -Plugin.BraceletBonus.Value);
-            gifted = false;
-            Send(nameof(TakeOffAskRPC));
-        }
-
         void Kill(PlayerAvatar me)
         {
             if (!me || me.deadSet) return;
             if (gifted && me.playerHealth) { Gift(me.playerHealth, -Plugin.BraceletBonus.Value); gifted = false; }
-            Send(nameof(DiedRPC));
+            worn = false; fullFor = 0f;
+            Edge.Set(0f);
+            if (me.photonView)
+            {
+                if (GameManager.Multiplayer() && view) view.RPC(nameof(DiedRPC), RpcTarget.All, me.photonView.ViewID);
+                else DiedRPC(me.photonView.ViewID);
+            }
             me.PlayerDeath(-1);
         }
 
-        bool gifted;
-
-        // ------------------------------------------------------------------ host: on and off
-
+        /// <summary>It killed its wearer: a flash of its light and Lob Corp's death.</summary>
         [PunRPC]
-        public void TakeOffAskRPC(PhotonMessageInfo info = default)
+        public void DiedRPC(int playerViewID, PhotonMessageInfo info = default)
         {
-            if (!IsHost || !wearer) return;
-            if (GameManager.Multiplayer() && (info.Sender == null || !wearer.photonView || wearer.photonView.Owner != info.Sender)) return;
-            TakeOff();
-        }
-
-        void FixedUpdate()
-        {
-            // Host: the object itself rides along with the wearer, so it's there to drop when it comes off.
-            if (!wearer || !IsHost || !grab || !grab.rb) return;
-            if (wearer.deadSet || wearer.isDisabled) return;
-            lastAt = wearer.transform.position;
-            lastFacing = Flat(wearer.transform.forward);
-            grab.OverrideKinematic(0.2f);
-            grab.rb.MovePosition(wearer.transform.position + Vector3.up * 0.1f);
-        }
-
-        Vector3 lastAt, lastFacing = Vector3.forward;
-
-        void TakeOff()
-        {
-            if (!wearer) return;
-            Vector3 at = lastAt != Vector3.zero ? lastAt : wearer.transform.position;
-            Send(nameof(TakeOffRPC));
-            if (!grab || !grab.rb) return;
-            grab.OverrideKinematic(0f);
-            grab.rb.isKinematic = false;
-            grab.Teleport(at + Vector3.up * 0.6f + lastFacing * 0.3f, Quaternion.LookRotation(lastFacing));
-            grab.rb.linearVelocity = Vector3.up * 1f + lastFacing * 0.5f;
-        }
-
-        static Vector3 Flat(Vector3 v) { v.y = 0f; return v.sqrMagnitude > 1e-6f ? v.normalized : Vector3.forward; }
-
-        // ------------------------------------------------------------------ everyone: on and off
-
-        [PunRPC]
-        public void WearRPC(int playerViewID, PhotonMessageInfo info = default)
-        {
-            if (GameManager.Multiplayer() && !SemiFunc.MasterOnlyRPC(info)) return;
             var p = SemiFunc.PlayerAvatarGetFromPhotonID(playerViewID);
-            if (!p || wearer) return;
-            wearer = p; lastAt = Vector3.zero;
-            foreach (var c in colliders) if (c) c.enabled = false;
-            foreach (var r in renderers) if (r) r.enabled = false;
-            if (glow) glow.enabled = false;
-            Assets.Play(Assets.LoadSound(EquipSound), p.transform, 0.6f * Plugin.BraceletVolume.Value, 10f);
-            if (p.isLocal)
-            {
-                if (PhysGrabber.instance && grab && grab.grabbedLocal) PhysGrabber.instance.ReleaseObject(view ? view.ViewID : -1);
-                wornFor = 0f; healTimer = Plugin.BraceletHealSeconds.Value; healOwed = 0f; fullFor = 0f; warned = 0; holdOff = 0f;
-                if (p.playerHealth && !gifted) { Gift(p.playerHealth, Plugin.BraceletBonus.Value); gifted = true; }
-                Tell.Local("It heals every wound. Hold " + Key + " with empty hands to take it off.", 5f);
-            }
-            PutOnWrist(p);
-        }
-
-        [PunRPC]
-        public void TakeOffRPC(PhotonMessageInfo info = default)
-        {
-            if (GameManager.Multiplayer() && !SemiFunc.MasterOnlyRPC(info)) return;
-            if (!wearer) return;
-            if (wearer.isLocal && gifted && wearer.playerHealth && !wearer.deadSet) { Gift(wearer.playerHealth, -Plugin.BraceletBonus.Value); gifted = false; }
-            if (!wearer.deadSet) Assets.Play(Assets.LoadSound(EquipSound), wearer.transform, 0.5f * Plugin.BraceletVolume.Value, 10f);
-            wearer = null;
-            OffWrist();
-            foreach (var c in colliders) if (c) c.enabled = true;
-            foreach (var r in renderers) if (r) r.enabled = true;
-            if (glow) glow.enabled = true;
-            if (IsHost && grab) grab.OverrideKinematic(0f);
-        }
-
-        /// <summary>The wearer died of it: a flash of its light and Lob Corp's death.</summary>
-        [PunRPC]
-        public void DiedRPC(PhotonMessageInfo info = default)
-        {
-            if (!wearer) return;
+            if (!p) return;
             pulse = 4f;
-            Assets.Play(Assets.LoadSound(DeathSound), wearer.transform, 0.8f * Plugin.BraceletVolume.Value, 20f);
+            Assets.Play(Assets.LoadSound(DeathSound), p.transform, 0.8f * Plugin.BraceletVolume.Value, 20f);
             var flash = new GameObject("Luminous Bracelet Flash").AddComponent<Light>();
-            flash.transform.position = wearer.transform.position + Vector3.up * 1f;
+            flash.transform.position = p.transform.position + Vector3.up * 1f;
             flash.type = LightType.Point; flash.color = Glow; flash.range = 7f; flash.intensity = 6f;
             flash.gameObject.AddComponent<Fade>();
         }
@@ -367,8 +278,75 @@ namespace LobCorpItems
 
         void OnDestroy()
         {
-            if (wearer && wearer.isLocal && gifted && wearer.playerHealth && !wearer.deadSet) Gift(wearer.playerHealth, -Plugin.BraceletBonus.Value);
+            // gone with the level (or the item): its gift goes with it, but nobody dies of that
+            var me = PlayerAvatar.instance;
+            if (gifted && me && me.playerHealth && !me.deadSet) Gift(me.playerHealth, -Plugin.BraceletBonus.Value);
+            if (worn) Edge.Set(0f);
             OffWrist();
+        }
+
+        // ------------------------------------------------------------------ the warning: a glow from the screen's edges
+
+        /// <summary>This player's screen: a turquoise glow at its edges while the bracelet has nothing left to heal,
+        /// closing in and brightening as the minute runs out.</summary>
+        internal class Edge : MonoBehaviour
+        {
+            static Edge instance;
+            RawImage img;
+            float want, shown;
+
+            internal static void Set(float progress)
+            {
+                if (progress <= 0f && !instance) return;
+                if (!instance)
+                {
+                    var g = new GameObject("LobCorpItems Bracelet Edge");
+                    Object.DontDestroyOnLoad(g);
+                    var canvas = g.AddComponent<Canvas>();
+                    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    canvas.sortingOrder = 29000;
+                    instance = g.AddComponent<Edge>();
+                    var ig = new GameObject("Glow");
+                    ig.transform.SetParent(g.transform, false);
+                    instance.img = ig.AddComponent<RawImage>();
+                    instance.img.texture = Ring();
+                    instance.img.raycastTarget = false;
+                    var rt = instance.img.rectTransform;
+                    rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.offsetMin = rt.offsetMax = Vector2.zero;
+                }
+                instance.want = Mathf.Clamp01(progress);
+            }
+
+            void Update()
+            {
+                if (!img) return;
+                shown = Mathf.MoveTowards(shown, want, Time.deltaTime * (want > shown ? 0.5f : 3f));
+                img.enabled = shown > 0.001f;
+                if (!img.enabled) return;
+                // from a thin rim at the start to a third of the way in at the end; faster, harder pulsing near the end
+                img.rectTransform.localScale = Vector3.one * Mathf.Lerp(1.7f, 1f, shown);
+                float beat = Mathf.Sin(Time.time * Mathf.Lerp(2f, 12f, shown)) * Mathf.Lerp(0.05f, 0.2f, shown);
+                var c = Glow; c.a = Mathf.Clamp01(Mathf.Lerp(0.45f, 0.9f, shown) + beat);
+                img.color = c;
+            }
+
+            /// <summary>Clear in the middle, solid at the edges (an ellipse stretched to the screen).</summary>
+            static Texture2D Ring()
+            {
+                const int S = 256;
+                var t = new Texture2D(S, S, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "Bracelet Edge" };
+                var px = new Color32[S * S];
+                for (int y = 0; y < S; y++)
+                    for (int x = 0; x < S; x++)
+                    {
+                        float u = x / (S - 1f) * 2f - 1f, v = y / (S - 1f) * 2f - 1f;
+                        float r = Mathf.Max(Mathf.Sqrt(u * u + v * v) / 1.25f, Mathf.Max(Mathf.Abs(u), Mathf.Abs(v)));
+                        float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.55f, 1f, r));
+                        px[y * S + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                    }
+                t.SetPixels32(px); t.Apply();
+                return t;
+            }
         }
 
         // ------------------------------------------------------------------ on the wrist (every player's game)
@@ -454,7 +432,7 @@ namespace LobCorpItems
             cuff = null; cuffGlow = null; cuffGem = null; armRef = null;
         }
 
-        void LateUpdate() { if (wearer) Show(); }
+        void LateUpdate() { if (shownOn) Show(); }
 
         /// <summary>Seen as the arm is: hidden when the game hides it, shadow-only when the arm is (your own, in first person).</summary>
         void Show()
@@ -474,7 +452,7 @@ namespace LobCorpItems
         void Shine()
         {
             pulse = Mathf.MoveTowards(pulse, 0f, Time.deltaTime * 1.5f);
-            float greed = wearer && wearer.isLocal ? Mathf.Clamp01(fullFor / Mathf.Max(1f, Plugin.BraceletGreedSeconds.Value)) : 0f;
+            float greed = worn ? Mathf.Clamp01(fullFor / Mathf.Max(1f, Plugin.BraceletGreedSeconds.Value)) : 0f;
             float k = 1f + pulse + greed * 2.5f + (greed > 0.6f ? 0.6f * Mathf.Sin(Time.time * (6f + greed * 10f)) : 0f);
             if (cuffGem) cuffGem.SetColor("_EmissionColor", Glow * 1.6f * k);
             if (cuffGlow) cuffGlow.intensity = 0.8f * k;
