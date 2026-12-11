@@ -11,6 +11,15 @@ Prices, values, spawn chances and most timings can be changed in the config. Eve
 <tr><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/sap.jpg" width="100%"><h3>Giant Tree Sap</h3><b><i>T-09-80 · HE</i></b><br>A drop of red sap from a nameless tree at the edge of the world, still held in its branch. One sip and your wounds close.<details><summary>Log</summary><i>First drink: full recovery. Second drink: full recovery. Further drinks are not recommended. Reason: see cleaning schedule.</i></details></td><td width="33%"></td><td width="33%"></td></tr>
 </table>
 
+## E.G.O. weapons
+
+Also in the shop.
+
+<table>
+<tr><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/goldrush.jpg" width="100%"><h3>Gold Rush</h3><b><i>E.G.O. · ALEPH</i></b><br>E.G.O. extracted from King of Greed. The weapon she used to brandish in her prime, before the greed solidified and became what it is now.</td><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/magicbullet.jpg" width="100%"><h3>Magic Bullet</h3><b><i>E.G.O. · WAW</i></b><br>E.G.O. extracted from Der Freischütz. The weapon's bullets travel across the corridor, along the horizon.<br><br><b>How it works:</b> it doesn't use charge. Each shot costs money instead ($1K by default).</td><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/mimicry.jpg" width="100%"><h3>Mimicry</h3><b><i>E.G.O. · ALEPH</i></b><br>E.G.O. extracted from Nothing There. If pushed to the limit, one can wield it.</td></tr>
+<tr><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/paradiselost.jpg" width="100%"><h3>Paradise Lost</h3><b><i>E.G.O. · ALEPH</i></b><br>E.G.O. extracted from WhiteNight. <i>Behold: you stood at the door and knocked, and it was opened to you.</i><br><br><b>How it works:</b> you can swing it from range. Whatever you're looking at gets hit, up to the first wall.</td><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/lovehate.jpg" width="100%"><h3>In the Name of Love and Hate</h3><b><i>E.G.O. · WAW</i></b><br>E.G.O. extracted from Queen of Hatred. A magic wand surging with the lovely energy of a magical girl.</td><td width="33%" valign="top"><img src="https://raw.githubusercontent.com/CJDeLeon05/LobCorpItems/master/docs/images/swordtears.jpg" width="100%"><h3>The Sword Sharpened with Tears</h3><b><i>E.G.O. · WAW</i></b><br>E.G.O. extracted from Knight of Despair. A sword suitable for swift thrusts.</td></tr>
+</table>
+
 ## Loot
 
 <table>
@@ -27,8 +36,11 @@ Prices, values, spawn chances and most timings can be changed in the config. Eve
 
 ## Credits
 
-- Lobotomy Corporation and its abnormalities, sounds and designs belong to **Project Moon**. This is an unofficial fan mod, free and not for sale. The items' looks and sounds come from Lobotomy Corporation's own art and audio.
+- Lobotomy Corporation, Library of Ruina and Limbus Company, and their abnormalities, sounds and designs, belong to **Project Moon**. This is an unofficial fan mod, free and not for sale. The items' looks and sounds come from those games' own art and audio.
 - The Red Shoes are shaped round "Human Foot 3D Model" by **byzmod3d** (CC0), from OpenGameArt.
 - The Heart of Aspiration is shaped from "Human Heart" by **Scribe** (Daniel Stephens, CC0), from OpenGameArt.
 - One Sin's skull is built on "Skull" by **Vladimir Petkovic** (CC0), from the Khronos glTF sample assets.
+- Magic Bullet's model is reshaped from "Lobotomy Corp - E.G.O. Weapon Magic Bullet" by **Eljomarc** (CC BY-NC 4.0), from Sketchfab.
+- Mimicry's model is "Mimicry Sword" by **ItaMunMoon** (CC BY-NC 4.0), from Sketchfab.
+- Paradise Lost's snake head is shaped from "Python" by **CGJAY1111** (CC BY 4.0), from Sketchfab.
 - Made by bigbootyteam.

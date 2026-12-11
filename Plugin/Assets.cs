@@ -42,16 +42,18 @@ namespace LobCorpItems
             var m = new Mesh { name = name };
             if (nv > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
             m.vertices = v; m.normals = n; m.uv = uv; m.triangles = idx;
+            m.RecalculateTangents();   // REPO's lit shader draws a mesh without tangents black
             m.RecalculateBounds();
             return meshes[name] = m;
         }
 
         static float F(byte[] b, int o) => System.BitConverter.ToSingle(b, o);
 
-        internal static Texture2D LoadTexture(string name)
+        /// <param name="linear">For data rather than colour, such as a normal map.</param>
+        internal static Texture2D LoadTexture(string name, bool linear = false)
         {
-            var t = new Texture2D(2, 2, TextureFormat.RGBA32, true) { name = name, wrapMode = TextureWrapMode.Clamp };
-            t.LoadImage(Bytes(name + ".png"));
+            var t = new Texture2D(2, 2, TextureFormat.RGBA32, true, linear) { name = name, wrapMode = TextureWrapMode.Clamp };
+            t.LoadImage(Has(name + ".png") ? Bytes(name + ".png") : Bytes(name + ".jpg"));   // big photos are kept as jpg
             return t;
         }
 
@@ -59,7 +61,7 @@ namespace LobCorpItems
         internal static Texture2D LoadPalette(string name)
         {
             var t = new Texture2D(2, 2, TextureFormat.RGBA32, false) { name = name, wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
-            t.LoadImage(Bytes(name + ".png"));
+            t.LoadImage(Has(name + ".png") ? Bytes(name + ".png") : Bytes(name + ".jpg"));   // big photos are kept as jpg
             return t;
         }
 
@@ -135,6 +137,15 @@ namespace LobCorpItems
             var src = Source("Sound", clip, follow, volume, maxDistance);
             src.Play();
             Object.Destroy(src.gameObject, clip.length + 0.2f);
+        }
+
+        /// <summary>One-shot 3D sound at a fixed spot.</summary>
+        internal static void PlayAt(AudioClip clip, Vector3 at, float volume = 1f, float maxDistance = 15f)
+        {
+            if (!clip) return;
+            var spot = new GameObject("Sound spot"); spot.transform.position = at;
+            Play(clip, spot.transform, volume, maxDistance);
+            Object.Destroy(spot, clip.length + 0.3f);
         }
 
         /// <summary>A looping 3D sound on a transform.</summary>

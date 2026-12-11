@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.13.3";   // keep in sync with manifest.json
+        public const string Version = "0.14.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -71,7 +71,20 @@ namespace LobCorpItems
         internal static ConfigEntry<int> MirrorValueMin, MirrorValueMax, MirrorRepeatLoss;
         internal static ConfigEntry<float> MirrorVolume;
 
-        // ---- T-09-94 You Must Be Happy ---------------------------------------------------------------------
+        // ---- E.G.O. weapons (shop) ------------------------------------------------------------------------
+        internal static ConfigEntry<int> MimicryDamage, MimicrySplitDamage;
+        internal static ConfigEntry<float> MimicrySplitCost;
+        internal static ConfigEntry<float> MimicryPrice, MimicrySplitRange, MimicryVolume;
+        internal static ConfigEntry<int> MagicBulletDamage, MagicBulletCost;
+        internal static ConfigEntry<int> LoveHateDamage, LoveHateHeal;
+        internal static ConfigEntry<float> LoveHatePrice, LoveHateVolume, SwordTearsVolume;
+        internal static ConfigEntry<int> SwordTearsDamage;
+        internal static ConfigEntry<float> SwordTearsPrice;
+        internal static ConfigEntry<float> MagicBulletRange, MagicBulletPrice, MagicBulletVolume;
+        internal static ConfigEntry<float> ParadiseLostWidth, ParadiseLostPrice, ParadiseLostVolume;
+        internal static ConfigEntry<int> ParadiseLostDamage;
+        internal static ConfigEntry<int> GoldRushDamage;
+        internal static ConfigEntry<float> GoldRushPrice, GoldRushVolume;
         internal static ConfigEntry<bool> HappySpawns;
         internal static ConfigEntry<int> HappyValueMin, HappyValueMax, HappyDoomUses;
         internal static ConfigEntry<float> HappyVolume;
@@ -145,8 +158,8 @@ namespace LobCorpItems
 
 
             const string lb = "Luminous Bracelet";
-            BraceletPriceMin = Config.Bind(lb, "PriceMin", 4000, "Lowest price in the shop, in dollars as the shop shows them.");
-            BraceletPriceMax = Config.Bind(lb, "PriceMax", 6000, "Highest price in the shop.");
+            BraceletPriceMin = Config.Bind(lb, "PriceMin", 12000, "Lowest price in the shop, in dollars as the shop shows them.");
+            BraceletPriceMax = Config.Bind(lb, "PriceMax", 16000, "Highest price in the shop.");
             BraceletBonus = Config.Bind(lb, "MaxHealthBonus", 15, "Extra max health while it's worn (Lob Corp: Fortitude +15).");
             BraceletHealAmount = Config.Bind(lb, "HealAmount", 2.4f, "Health it gives back each time, while the wearer is hurt (Lob Corp: 2.4).");
             BraceletHealSeconds = Config.Bind(lb, "HealSeconds", 3f, "Seconds between heals (Lob Corp: 3).");
@@ -155,10 +168,10 @@ namespace LobCorpItems
             BraceletVolume = Config.Bind(lb, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
             const string ha = "Heart of Aspiration and Crazed Researcher Notes";
-            HeartPriceMin = Config.Bind(ha, "HeartPriceMin", 2500, "Lowest price of the Heart of Aspiration in the shop, in dollars as the shop shows them.");
-            HeartPriceMax = Config.Bind(ha, "HeartPriceMax", 4000, "Highest price of the Heart of Aspiration.");
-            NotesPriceMin = Config.Bind(ha, "NotesPriceMin", 2500, "Lowest price of the Notes from a Crazed Researcher.");
-            NotesPriceMax = Config.Bind(ha, "NotesPriceMax", 4000, "Highest price of the Notes from a Crazed Researcher.");
+            HeartPriceMin = Config.Bind(ha, "HeartPriceMin", 5000, "Lowest price of the Heart of Aspiration in the shop, in dollars as the shop shows them.");
+            HeartPriceMax = Config.Bind(ha, "HeartPriceMax", 7000, "Highest price of the Heart of Aspiration.");
+            NotesPriceMin = Config.Bind(ha, "NotesPriceMin", 3000, "Lowest price of the Notes from a Crazed Researcher.");
+            NotesPriceMax = Config.Bind(ha, "NotesPriceMax", 4500, "Highest price of the Notes from a Crazed Researcher.");
             HeartStrength = Config.Bind(ha, "HeartStrength", 3, "Strength the heart lends while it's in your inventory, in strength upgrades.");
             NotesStamina = Config.Bind(ha, "NotesStamina", 40f, "Stamina the notes lend while they're in your inventory (a stamina upgrade is 10).");
             AspirationSeconds = Config.Bind(ha, "KeepSeconds", 30f, "Let go of either within this many seconds of entering the level, or of picking it up, and it kills you.");
@@ -166,8 +179,8 @@ namespace LobCorpItems
             AspirationVolume = Config.Bind(ha, "Volume", 1f, new ConfigDescription("Loudness of their sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
             const string gs = "Giant Tree Sap";
-            SapPriceMin = Config.Bind(gs, "PriceMin", 2000, "Lowest price in the shop, in dollars as the shop shows them.");
-            SapPriceMax = Config.Bind(gs, "PriceMax", 3500, "Highest price in the shop.");
+            SapPriceMin = Config.Bind(gs, "PriceMin", 6000, "Lowest price in the shop, in dollars as the shop shows them.");
+            SapPriceMax = Config.Bind(gs, "PriceMax", 9000, "Highest price in the shop.");
             SapRegenPerSecond = Config.Bind(gs, "RegenPerSecond", 2f, "After the full heal, health given back each second (Lob Corp: about 10 of an agent's much larger health).");
             SapRegenSeconds = Config.Bind(gs, "RegenSeconds", 60f, "For how long it keeps healing (Lob Corp: 60).");
             SapChanceStep = Config.Bind(gs, "BurstChanceStep", 15, "Each drink from the same sap is this many percent likelier to take root than the one before; the first is safe (Lob Corp: 15).");
@@ -212,6 +225,41 @@ namespace LobCorpItems
             EggBuildUp = Config.Bind(eg, "BuildUp", 2.5f, new ConfigDescription("How hard the ground shakes by the end of the cry before the slam, against the game's own strongest rumble.", new AcceptableValueRange<float>(0.5f, 8f)));
 
             new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
+            const string mi = "Mimicry";
+            MimicrySplitCost = Config.Bind(mi, "GreatSplitCost", 0.33f, new ConfigDescription("Share of a full charge Great Split: Horizontal uses (0.33: three a charge). Plain hits cost charge as the sword's do.", new AcceptableValueRange<float>(0.05f, 1f)));
+            MimicryDamage = Config.Bind(mi, "HitDamage", 150, new ConfigDescription("Damage of a plain hit on a monster. Takes effect after a restart.", new AcceptableValueRange<int>(0, 10000)));
+            MimicrySplitDamage = Config.Bind(mi, "GreatSplitDamage", 250, new ConfigDescription("Great Split: Horizontal: damage to every monster and player the wielder can see.", new AcceptableValueRange<int>(0, 10000)));
+            MimicrySplitRange = Config.Bind(mi, "GreatSplitRange", 25f, new ConfigDescription("Great Split: Horizontal: how far away (metres) it still reaches someone in sight.", new AcceptableValueRange<float>(1f, 200f)));
+            MimicryPrice = Config.Bind(mi, "PriceMultiplier", 2.75f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            MimicryVolume = Config.Bind(mi, "Volume", 1f, new ConfigDescription("Loudness of its voice and its cuts.", new AcceptableValueRange<float>(0f, 2f)));
+
+            const string mb = "Magic Bullet";
+            MagicBulletDamage = Config.Bind(mb, "Damage", 150, new ConfigDescription("Damage of each bullet, to every monster and player it passes through (and to the ally the seventh finds).", new AcceptableValueRange<int>(0, 10000)));
+            MagicBulletCost = Config.Bind(mb, "CostPerShot", 1, new ConfigDescription("Run money each shot costs, in thousands ($1K = 1). It has no charge; no money, no shot.", new AcceptableValueRange<int>(0, 100)));
+            MagicBulletRange = Config.Bind(mb, "Reach", 10000f, new ConfigDescription("How far (metres) a bullet flies. Walls don't stop it: by default it crosses the whole facility.", new AcceptableValueRange<float>(1f, 10000f)));
+            MagicBulletPrice = Config.Bind(mb, "PriceMultiplier", 0.75f, new ConfigDescription("Its price against REPO's own shotgun (1 = the shotgun's own shop price). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            MagicBulletVolume = Config.Bind(mb, "Volume", 1f, new ConfigDescription("Loudness of its shots.", new AcceptableValueRange<float>(0f, 2f)));
+            const string lh = "In the Name of Love and Hate";
+            LoveHateDamage = Config.Bind(lh, "Damage", 50, new ConfigDescription("Damage of each bolt to the monster it reaches. A pale bolt (one in ten) also takes 15% of the monster's own health.", new AcceptableValueRange<int>(0, 10000)));
+            LoveHateHeal = Config.Bind(lh, "Heal", 10, new ConfigDescription("Health each bolt gives a player it passes (twice this for a pale bolt).", new AcceptableValueRange<int>(0, 100)));
+            LoveHatePrice = Config.Bind(lh, "PriceMultiplier", 1.7f, new ConfigDescription("Its price against REPO's own handgun (1 = the handgun's own shop price). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            LoveHateVolume = Config.Bind(lh, "Volume", 1f, new ConfigDescription("Loudness of its shots.", new AcceptableValueRange<float>(0f, 2f)));
+            const string st = "The Sword Sharpened with Tears";
+            SwordTearsDamage = Config.Bind(st, "Damage", 50, new ConfigDescription("Damage of a hit, and of the copy [E] summons to pierce a monster. Takes effect after a restart.", new AcceptableValueRange<int>(0, 10000)));
+            SwordTearsPrice = Config.Bind(st, "PriceMultiplier", 1.75f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+
+            SwordTearsVolume = Config.Bind(st, "Volume", 1f, new ConfigDescription("Loudness of its copy appearing and piercing.", new AcceptableValueRange<float>(0f, 2f)));
+
+            const string pl = "Paradise Lost";
+            const string gr = "Gold Rush";
+            GoldRushDamage = Config.Bind(gr, "Damage", 200, new ConfigDescription("Damage of a rush to every monster and player in its way.", new AcceptableValueRange<int>(0, 10000)));
+            GoldRushPrice = Config.Bind(gr, "PriceMultiplier", 1.3f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            GoldRushVolume = Config.Bind(gr, "Volume", 1f, new ConfigDescription("Loudness of its portals and rushes.", new AcceptableValueRange<float>(0f, 2f)));
+            ParadiseLostDamage = Config.Bind(pl, "Damage", 100, new ConfigDescription("Damage each swing does, up close and to everyone in its line.", new AcceptableValueRange<int>(0, 10000)));
+            ParadiseLostWidth = Config.Bind(pl, "LineWidth", 0.6f, new ConfigDescription("How far (metres) to either side of where the wielder looks a swing still strikes someone.", new AcceptableValueRange<float>(0.05f, 5f)));
+            ParadiseLostPrice = Config.Bind(pl, "PriceMultiplier", 2f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            ParadiseLostVolume = Config.Bind(pl, "Volume", 1f, new ConfigDescription("Loudness of its strikes.", new AcceptableValueRange<float>(0f, 2f)));
+
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
             Try("Theresia", Theresia.BuildAndRegister);
@@ -226,6 +274,12 @@ namespace LobCorpItems
             Try("We Can Change Anything", WeCanChangeAnything.BuildAndRegister);
             Try("Mirror of Adjustment", MirrorOfAdjustment.BuildAndRegister);
             Try("You Must Be Happy", YouMustBeHappy.BuildAndRegister);
+            Try("Mimicry", Mimicry.BuildAndRegister);
+            Try("Magic Bullet", MagicBullet.BuildAndRegister);
+            Try("In the Name of Love and Hate", LoveHate.BuildAndRegister);
+            Try("The Sword Sharpened with Tears", SwordTears.BuildAndRegister);
+            Try("Paradise Lost", ParadiseLost.BuildAndRegister);
+            Try("Gold Rush", GoldRush.BuildAndRegister);
             Try("Apocalypse Bird's eggs", BirdEgg.BuildAndRegister);
         }
 

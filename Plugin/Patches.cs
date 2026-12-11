@@ -16,6 +16,11 @@ namespace LobCorpItems
             return now == null || message == now;
         }
 
+        /// <summary>The money counter stays up for a moment after a Magic Bullet shot, though the game hides it in levels.</summary>
+        [HarmonyPatch(typeof(SemiUI), nameof(SemiUI.Hide))]
+        [HarmonyPrefix]
+        static bool KeepMoneyShown(SemiUI __instance) => !(__instance is CurrencyUI) || Time.time >= MoneyShown.Until;
+
         /// <summary>A level is ready: Don't Touch Me and the bird eggs may turn up.</summary>
         [HarmonyPatch(typeof(LevelGenerator), "GenerateDoneApply")]
         [HarmonyPostfix]
@@ -44,6 +49,37 @@ namespace LobCorpItems
             if ((_state == Aim.State.Grabbable || _state == Aim.State.Climbable || _state == Aim.State.Grab || _state == Aim.State.PushPull || _state == Aim.State.Rotate)
                 && Limbs.LocalHandless)
                 _state = Aim.State.Default;
+        }
+
+        /// <summary>Mimicry struck a monster or a player (every game).</summary>
+        [HarmonyPatch(typeof(ItemMelee), nameof(ItemMelee.EnemyOrPVPSwingHitRPC))]
+        [HarmonyPostfix]
+        static void MimicryHit(ItemMelee __instance)
+        {
+            try { if (__instance && __instance.GetComponent<Mimicry>()) Mimicry.PlainHit(__instance); }
+            catch (System.Exception e) { Plugin.Log.LogError("Mimicry: " + e); }
+            try { if (__instance && __instance.GetComponent<SwordTears>()) SwordTears.PlainHit(__instance); }
+            catch (System.Exception e) { Plugin.Log.LogError("Sword Sharpened with Tears: " + e); }
+        }
+
+        /// <summary>Magic Bullet and In the Name of Love and Hate fire their own way, in place of the gun's own shot (host):
+        /// Magic Bullet spends money, not charge, and every seventh bullet finds an ally; the wand fires a bolt.</summary>
+        [HarmonyPatch(typeof(ItemGun), nameof(ItemGun.Shoot))]
+        [HarmonyPrefix]
+        static bool MagicBulletShoot(ItemGun __instance, ref bool __result)
+        {
+            var lh = __instance ? __instance.GetComponent<LoveHate>() : null;
+            if (lh)
+            {
+                try { __result = lh.HostShoot(); }
+                catch (System.Exception e) { Plugin.Log.LogError("Love and Hate: " + e); __result = false; }
+                return false;
+            }
+            var mb = __instance ? __instance.GetComponent<MagicBullet>() : null;
+            if (!mb) return true;
+            try { __result = mb.HostShoot(); }
+            catch (System.Exception e) { Plugin.Log.LogError("Magic Bullet: " + e); __result = false; }
+            return false;
         }
 
         /// <summary>No hands: no taking things out of the inventory and no holding up the map.</summary>

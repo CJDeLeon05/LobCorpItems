@@ -1,3 +1,7 @@
+- **0.14.0**
+    - New in the shop: six E.G.O. weapons. Gold Rush, Magic Bullet, Mimicry, Paradise Lost, In the Name of Love and Hate, and The Sword Sharpened with Tears.
+    - Luminous Bracelet: one per run. Once someone buys it, the shop won't stock it again.
+    - New shop prices: Luminous Bracelet $12-16K (was $4-6K), The Heart of Aspiration $5-7K (was $2.5-4K), Notes from a Crazed Researcher $3-4.5K (was $2.5-4K), Giant Tree Sap $6-9K (was $2-3.5K).
 - **0.13.3**
     - Backward Clock: it turns up in wide spots (where the game puts its griffin statue and piano) instead of tall, narrow ones.
     - The big ones (Backward Clock, You Must Be Happy, We Can Change Anything, Flesh Idol, Mirror of Adjustment, One Sin): if a level puts one somewhere it doesn't fit, like half in a wall or tipped on stairs, it's moved to a spot where it does.
