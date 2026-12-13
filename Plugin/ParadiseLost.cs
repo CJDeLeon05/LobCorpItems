@@ -8,8 +8,8 @@ namespace LobCorpItems
     /// <summary>
     /// Paradise Lost, WhiteNight's E.G.O. weapon (Lobotomy Corporation). A shop item built on REPO's own sword: it
     /// swings like it, and every swing also strikes from afar: everyone along the wielder's line of sight (monsters and
-    /// players, out to the first wall) takes the sword's damage, and a ring of 3D scythes bursts up out of the
-    /// floor around each of them, with its attack sounds. A swing that strikes
+    /// players, out to the first wall) takes the sword's damage, and Lob Corp's own hit effect bursts up out of the
+    /// floor under each of them, with its attack sounds (not on an upswing). A swing that strikes
     /// costs charge the way a sword hit does.
     /// Held by the middle of the staff. The model is built from Lob Corp's weapon sprite; the snake head is "Python"
     /// by CGJAY1111 (Sketchfab, CC BY 4.0).
@@ -71,6 +71,8 @@ namespace LobCorpItems
             var swing = go.transform.Find("Swing Point");
             if (swing) swing.localPosition = new Vector3(0f, b.max.y * 0.85f, 0f);
             Loot.FrameIcon(go, b);
+            var gauge = go.GetComponent<ItemBattery>();
+            if (gauge) gauge.batteryBars = Loot.HitBars(go.GetComponent<ItemMelee>());    // a bar a strike (up to 10 bars)
 
             // the blade itself hits up close for the same as the strikes from afar
             foreach (var hc in go.GetComponentsInChildren<HurtCollider>(true)) if (hc.enemyDamage > 0) hc.enemyDamage = damage;
@@ -136,6 +138,8 @@ namespace LobCorpItems
             bool turned = Quaternion.Angle(melee.swingDirection, lastDir) > 50f;
             if (!started && !(turned && Time.time - lastStrike >= 0.3f)) return;
             if (Time.time - lastStrike < 0.2f) return;
+            // an upswing (the blade's tip rising) doesn't strike: only level swings and downswings do
+            if ((melee.swingDirection * Vector3.forward).y > 0.42f) { lastDir = melee.swingDirection; return; }
             lastStrike = Time.time; lastDir = melee.swingDirection;
             var me = PlayerAvatar.instance;
             var cam = Camera.main;
@@ -214,7 +218,7 @@ namespace LobCorpItems
         [PunRPC]
         public void StrikeRPC(Vector3 from, Vector3 dir, int[] players, int[] enemies)
         {
-            float vol = Plugin.ParadiseLostVolume.Value;
+            float vol = Plugin.ParadiseLostVolume.Value * 0.8f;
             int n = 0, far = 0;
             foreach (var id in enemies)
             {
@@ -254,119 +258,246 @@ namespace LobCorpItems
 
         // ------------------------------------------------------------------ the hit effect (everyone)
 
-        /// <summary>Scythes, in 3D: a ring of them shoots up out of the floor around whoever is struck, leaning out,
-        /// blades turned in, stands a moment and sinks away. Black shafts, red blades whitening to the edge.</summary>
+        /// <summary>Lob Corp's DeathAngel hit effect, in 3D and painted with the game's own sprite: one of its three
+        /// pictures (red halos, 666 pennants or spearheads on a bundle of spears) taken apart and stood up out of the
+        /// floor under whoever is struck. Seen from the camera it lines up with the sprite; walking round it, the spears
+        /// fan out in depth, the halos lie level and the pennants and heads turn on their spears. Every piece keeps the
+        /// sprite's paint (its UVs are where it sits in the picture). It stands a moment and sinks away.</summary>
         class Burst : MonoBehaviour
         {
-            static Mesh scythe;
-            static Material mat;
-            const int Count = 6;
-            const float Rise = 0.12f, Stand = 0.5f, Sink = 0.3f, Stagger = 0.035f, Height = 1.85f;
-            readonly List<(Transform t, float delay, Vector3 up, Vector3 foot)> parts = new List<(Transform, float, Vector3, Vector3)>();
+            const float Px = 2.1f / 330f;                     // metres per sprite pixel: the sprites stand ~2.1 m tall
+            const float Rise = 0.12f, Stand = 0.5f, Sink = 0.3f, Stagger = 0.03f;
+
+            /// <summary>One picture, in its own pixels (x right, y down): its spears from the foot to each tip, the
+            /// crossbars and flat pieces each riding a spear, the halos, and the box of thorns at the foot.</summary>
+            class Kind
+            {
+                internal string name; internal float w, h, fx, fy;
+                internal (float x, float y, float wid)[] spears;
+                internal (float ax, float ay, float bx, float by, float wid, int spear)[] bars;
+                internal (Vector2[] pts, int spear)[] cards;
+                internal (float x0, float y0, float x1, float y1, float tip, int spear)[] heads;     // spearheads: a diamond from base to tip
+                internal (float cx, float cy, float rx, float ry, float rot, int spear)[] halos;
+                internal (float x0, float y0, float x1, float y1) crown;
+                internal Vector2[][] leaves;                                                       // flat pieces that grow with the thorns
+            }
+            static Vector2[] V(params float[] a) { var r = new Vector2[a.Length / 2]; for (int i = 0; i < r.Length; i++) r[i] = new Vector2(a[2 * i], a[2 * i + 1]); return r; }
+
+            static readonly Kind[] Kinds =
+            {
+                new Kind {
+                    name = "paradiselost_fx1", w = 243, h = 325, fx = 115.7f, fy = 323,
+                    spears = new[] { (116f, 0f, 6f), (60f, 40f, 5f), (195f, 28f, 5f), (80f, 175f, 4f), (178f, 165f, 4f) },
+                    bars = new[] { (40f, 92f, 183f, 87f, 12f, 0), (100f, 97f, 241f, 126f, 12f, 0), (0f, 143f, 142f, 112f, 12f, 0) },
+                    cards = new (Vector2[], int)[0],
+                    heads = new (float, float, float, float, float, int)[0],
+                    halos = new[] { (113f, 61f, 49f, 10f, 0f, 0), (67f, 100f, 48f, 11f, -10f, 1), (181.5f, 85f, 49f, 10f, 14f, 2) },
+                    crown = (25f, 222f, 222f, 325f),
+                    leaves = new[] { V(77, 188, 88, 212, 101, 245, 88, 250, 79, 232), V(98, 243, 104, 226, 141, 208, 143, 222, 116, 234) },
+                },
+                new Kind {
+                    name = "paradiselost_fx2", w = 297, h = 302, fx = 234.5f, fy = 300,
+                    spears = new[] { (100f, 8f, 6f), (185f, 5f, 5f), (85f, 95f, 5f) },
+                    bars = new[] { (104f, 39f, 147f, 24f, 6f, 0), (68f, 81f, 103f, 83f, 6f, 2) },
+                    cards = new[] { (V(115, 36, 18, 93, 60, 83, 100, 78, 141, 96, 128, 60), 0),
+                                    (V(121, 48, 192, 32, 200, 70, 206, 102, 160, 72), 1),
+                                    (V(85, 96, 0, 171, 60, 146, 126, 153, 106, 120), 2) },
+                    heads = new (float, float, float, float, float, int)[0],
+                    halos = new (float, float, float, float, float, int)[0],
+                    crown = (110f, 178f, 297f, 302f),
+                    leaves = new[] { V(256, 186, 266, 182, 297, 222, 292, 232, 262, 212) },
+                },
+                new Kind {
+                    name = "paradiselost_fx3", w = 206, h = 310, fx = 46f, fy = 309,
+                    spears = new[] { (200f, 5f, 6f), (117f, 55f, 5f), (182f, 125f, 5f), (165f, 232f, 4f) },
+                    bars = new[] { (80f, 115f, 170f, 160f, 12f, 0), (40f, 172f, 110f, 195f, 12f, 1), (70f, 210f, 130f, 250f, 12f, 2) },
+                    cards = new (Vector2[], int)[0],
+                    heads = new[] { (128f, 138f, 200f, 6f, 13f, 0), (85f, 185f, 117f, 55f, 10f, 1), (105f, 222f, 182f, 125f, 13f, 2) },
+                    halos = new (float, float, float, float, float, int)[0],
+                    crown = (0f, 183f, 135f, 310f),
+                    leaves = new Vector2[0][],
+                },
+            };
+
+            static Material[] mats;
+            readonly List<(Transform t, float delay, Vector3 up)> parts = new List<(Transform, float, Vector3)>();
+            readonly List<Mesh> meshes = new List<Mesh>();
+            Transform crown;
             float t;
+
+            /// <summary>Builds one mesh in the picture's frame (x right, y up from the foot, z away from the camera),
+            /// with UVs from the sprite.</summary>
+            class Builder
+            {
+                readonly Kind k; readonly List<Vector3> v = new List<Vector3>(); readonly List<Vector2> uv = new List<Vector2>(); readonly List<int> tr = new List<int>();
+                internal Builder(Kind kind) { k = kind; }
+                internal Vector3 Pos(Vector2 px) => new Vector3((px.x - k.fx) * Px, (k.fy - px.y) * Px, 0f);
+                internal Vector2 Uv(Vector2 px) => new Vector2(Mathf.Clamp01(px.x / k.w), Mathf.Clamp01(1f - px.y / k.h));
+                internal void Add(Vector3 p, Vector2 pxUv) { v.Add(p); uv.Add(Uv(pxUv)); }
+                internal void Quad(int s) { tr.AddRange(new[] { s, s + 1, s + 2, s, s + 2, s + 3 }); }
+                /// <summary>A painted strip along a..b (px), as two cards crossed on its line: one in the picture, one
+                /// across it, so it reads as a rod from the side too. place: moves a point of the picture into 3D.</summary>
+                internal void Rod(Vector2 a, Vector2 b, float wid, System.Func<Vector3, Vector3> place)
+                {
+                    var d = (b - a).normalized; var n = new Vector2(-d.y, d.x) * (wid / 2f);
+                    var ax = Pos(b) - Pos(a); var axn = ax.normalized;
+                    foreach (var turn in new[] { 0f, 90f })
+                    {
+                        var q = Quaternion.AngleAxis(turn, axn);
+                        int s = v.Count;
+                        foreach (var px in new[] { a - n, b - n, b + n, a + n })
+                        {
+                            var onLine = Pos(a) + axn * Vector3.Dot(Pos(px) - Pos(a), axn);
+                            Add(place(onLine + q * (Pos(px) - onLine)), px);
+                        }
+                        Quad(s);
+                    }
+                }
+                /// <summary>A flat painted piece (a fan from its first point), placed into 3D.</summary>
+                internal void Card(Vector2[] pts, System.Func<Vector3, Vector3> place)
+                {
+                    int s = v.Count;
+                    foreach (var px in pts) Add(place(Pos(px)), px);
+                    for (int i = 1; i < pts.Length - 1; i++) tr.AddRange(new[] { s, s + i, s + i + 1 });
+                }
+                /// <summary>A halo: a ring round centre (3D), a short band as tall as the sprite paints it, tipped toward
+                /// the camera just enough that from there it is the sprite's oval; painted from that oval.</summary>
+                internal void Halo(Vector3 centre, (float cx, float cy, float rx, float ry, float rot, int spear) h, float eye)
+                {
+                    const int N = 40; const float Band = 2.6f;
+                    // eye: how far (degrees) the camera looks down on it; a level ring already shows that much of itself
+                    var tilt = Quaternion.AngleAxis(-h.rot, Vector3.forward) * Quaternion.AngleAxis(-(Mathf.Asin(Mathf.Clamp01(h.ry / h.rx)) * Mathf.Rad2Deg - eye), Vector3.right);
+                    float cr = Mathf.Cos(h.rot * Mathf.Deg2Rad), sr = Mathf.Sin(h.rot * Mathf.Deg2Rad);
+                    int s0 = v.Count;
+                    for (int i = 0; i <= N; i++)
+                    {
+                        float th = i * Mathf.PI * 2f / N, c = Mathf.Cos(th), sn = Mathf.Sin(th);
+                        foreach (var dl in new[] { Band, -Band })
+                        {
+                            var p = centre + tilt * new Vector3(h.rx * Px * c, dl * Px, h.rx * Px * sn);
+                            // the near side (−z, toward the camera) is the oval's lower half; up the band is up the picture
+                            float ex = h.rx * c, ey = -h.ry * sn - dl;
+                            Add(p, new Vector2(h.cx + ex * cr - ey * sr, h.cy + ex * sr + ey * cr));
+                        }
+                    }
+                    for (int i = 0; i < N; i++) { int a = s0 + i * 2; tr.AddRange(new[] { a, a + 2, a + 3, a, a + 3, a + 1 }); }
+                }
+                internal Mesh Done(string name) { var m = new Mesh { name = name }; m.SetVertices(v); m.SetUVs(0, uv); m.SetTriangles(tr, 0); m.RecalculateBounds(); return m; }
+            }
 
             internal static void At(Vector3 floor, Vector3 viewer, int index)
             {
-                if (!scythe) scythe = MakeScythe();
-                if (!mat) mat = new Material(Shader.Find("Sprites/Default")) { name = "Paradise Lost Scythe", color = Color.white };
+                if (mats == null)
+                {
+                    mats = new Material[Kinds.Length];
+                    for (int i = 0; i < Kinds.Length; i++)
+                        mats[i] = new Material(Shader.Find("Sprites/Default")) { name = "Paradise Lost " + Kinds[i].name, mainTexture = Assets.LoadTexture(Kinds[i].name), color = Color.white };
+                }
+                int ki = Random.Range(0, Kinds.Length); var k = Kinds[ki];
+                var cam = Camera.main ? Camera.main.transform.position : viewer;
+                var look = floor - cam; look.y = 0f;
+                if (look.sqrMagnitude < 1e-4f) look = Vector3.forward;
                 var go = new GameObject("Paradise Lost Burst");
                 go.transform.position = floor;
+                go.transform.rotation = Quaternion.LookRotation(look.normalized, Vector3.up);   // the picture's plane faces the camera
                 var bst = go.AddComponent<Burst>();
-                float turn = Random.value * 360f;
-                for (int i = 0; i < Count; i++)
+
+                for (int si = 0; si < k.spears.Length; si++)
                 {
-                    float ang = turn + i * 360f / Count + Random.Range(-14f, 14f);
-                    var outward = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
-                    var p = new GameObject("Scythe");
-                    p.transform.SetParent(go.transform, false);
-                    p.transform.localPosition = outward * Random.Range(0.55f, 1.0f);
-                    // lean out, the blade's hook turned in toward the middle
-                    p.transform.localRotation = Quaternion.AngleAxis(Random.Range(10f, 24f), Vector3.Cross(Vector3.up, outward))
-                                               * Quaternion.LookRotation(Vector3.Cross(outward, Vector3.up), Vector3.up)
-                                               * Quaternion.Euler(0f, 180f, 0f);
-                    float sc = Random.Range(0.85f, 1.1f);
-                    p.transform.localScale = Vector3.one * sc;
-                    p.AddComponent<MeshFilter>().sharedMesh = scythe;
-                    var r = p.AddComponent<MeshRenderer>();
-                    r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                    bst.parts.Add((p.transform, i * Stagger + index * 0.03f, p.transform.localRotation * Vector3.up * Height * sc, new Vector3(p.transform.localPosition.x, 0f, p.transform.localPosition.z)));
+                    var bld = new Builder(k);
+                    var (sx, sy, sw) = k.spears[si];
+                    var foot = new Vector2(k.fx, k.fy); var tip = new Vector2(sx, sy);
+                    var axis = bld.Pos(tip).normalized;
+                    // the spear leans into or out of the picture round its foot; seen from the camera it keeps its line
+                    var lean = Quaternion.AngleAxis(Random.Range(-22f, 22f), Vector3.Cross(axis, Vector3.forward).normalized);
+                    System.Func<Vector3, Vector3> onSpear = p => lean * p;
+                    bld.Rod(foot, tip, sw, onSpear);
+                    foreach (var bar in k.bars) if (bar.spear == si)
+                    {
+                        var turn = Quaternion.AngleAxis(Random.Range(-50f, 50f), axis);
+                        bld.Rod(new Vector2(bar.ax, bar.ay), new Vector2(bar.bx, bar.by), bar.wid, p => lean * Turn(p, axis, turn));
+                    }
+                    foreach (var (pts, sp) in k.cards) if (sp == si)
+                    {
+                        var turn = Quaternion.AngleAxis(Random.Range(25f, 40f) * (Random.value < 0.5f ? -1f : 1f), axis);
+                        bld.Card(pts, p => lean * Turn(p, axis, turn));
+                    }
+                    foreach (var hd in k.heads) if (hd.spear == si)
+                    {
+                        var b0 = new Vector2(hd.x0, hd.y0); var b1 = new Vector2(hd.x1, hd.y1);
+                        bld.Rod(b0, b1, hd.tip * 2f, onSpear);       // a narrow diamond's box, crossed: painted from the sprite, its edges are the sprite's own
+                    }
+                    foreach (var hl in k.halos) if (hl.spear == si)
+                    {
+                        var c = lean * bld.Pos(new Vector2(hl.cx, hl.cy));
+                        var wc = go.transform.TransformPoint(c); var flat = wc - cam; float down = flat.y; flat.y = 0f;
+                        bld.Halo(c, hl, Mathf.Clamp(Mathf.Atan2(-down, Mathf.Max(0.3f, flat.magnitude)) * Mathf.Rad2Deg, -40f, 40f));
+                    }
+                    var m = bld.Done("Paradise Lost Spear");
+                    var g = new GameObject("Spear");
+                    g.transform.SetParent(go.transform, false);
+                    bst.Add(g, m, ki);
+                    bst.parts.Add((g.transform, si * Stagger + index * 0.03f, lean * bld.Pos(tip)));
+                }
+                // the thorns at the foot: the picture's bottom, stood up three ways round the foot like a bush
+                {
+                    var bld = new Builder(k);
+                    var (x0, y0, x1, y1) = k.crown;
+                    var box = new[] { new Vector2(x0, y0), new Vector2(x1, y0), new Vector2(x1, y1), new Vector2(x0, y1) };
+                    foreach (var turn in new[] { 0f, 58f, -58f })
+                    {
+                        var q = Quaternion.AngleAxis(turn, Vector3.up);
+                        bld.Card(box, p => q * p);
+                    }
+                    foreach (var lf in k.leaves) { var q = Quaternion.AngleAxis(Random.Range(-35f, 35f), Vector3.up); bld.Card(lf, p => q * p); }
+                    var g = new GameObject("Thorns");
+                    g.transform.SetParent(go.transform, false);
+                    bst.Add(g, bld.Done("Paradise Lost Thorns"), ki);
+                    bst.crown = g.transform;
                 }
                 bst.Place();
+            }
+
+            /// <summary>Turns a point of the picture round the spear's line (through the foot).</summary>
+            static Vector3 Turn(Vector3 p, Vector3 axis, Quaternion q) { var on = axis * Vector3.Dot(p, axis); return on + q * (p - on); }
+
+            void Add(GameObject g, Mesh m, int kind)
+            {
+                meshes.Add(m);
+                g.AddComponent<MeshFilter>().sharedMesh = m;
+                var r = g.AddComponent<MeshRenderer>();
+                r.sharedMaterial = mats[kind]; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
             }
 
             void Update()
             {
                 t += Time.deltaTime;
-                if (t >= Rise + Stand + Sink + Count * Stagger + 0.3f) { Destroy(gameObject); return; }
+                if (t >= Rise + Stand + Sink + 6 * Stagger + 0.3f) { Destroy(gameObject); return; }
                 Place();
             }
 
-            /// <summary>Each scythe slides along its own length: from under the floor up, a touch past, back, then down.</summary>
-            void Place()
+            void OnDestroy() { foreach (var m in meshes) if (m) Destroy(m); }
+
+            static float K(float lt)
             {
-                foreach (var (tr, delay, up, foot) in parts)
-                {
-                    float lt = t - delay, k;
-                    if (lt <= 0f) k = 0f;
-                    else if (lt < Rise) { float q = lt / Rise; k = (1f - Mathf.Pow(1f - q, 3f)) * 1.06f; }
-                    else if (lt < Rise + 0.08f) k = Mathf.Lerp(1.06f, 1f, (lt - Rise) / 0.08f);
-                    else if (lt < Rise + Stand) k = 1f;
-                    else { float q = Mathf.Clamp01((lt - Rise - Stand) / Sink); k = 1f - q * q; }
-                    // the foot sits under the floor until it rises
-                    tr.localPosition = foot - up * (1f - k);
-                    tr.gameObject.SetActive(k > 0.001f);
-                }
+                if (lt <= 0f) return 0f;
+                if (lt < Rise) { float q = lt / Rise; return (1f - Mathf.Pow(1f - q, 3f)) * 1.06f; }
+                if (lt < Rise + 0.08f) return Mathf.Lerp(1.06f, 1f, (lt - Rise) / 0.08f);
+                if (lt < Rise + Stand) return 1f;
+                float s = Mathf.Clamp01((lt - Rise - Stand) / Sink); return 1f - s * s;
             }
 
-            /// <summary>A scythe, 1 = its full height (1.85 m): an 8-sided shaft and a crescent blade off its top,
-            /// with lighting baked into the vertex colours (the material is unlit).</summary>
-            static Mesh MakeScythe()
+            /// <summary>Each spear slides along its own length out of the floor, a touch past, back, then down; the
+            /// thorns grow up out of the floor and shrink back. The floor hides what is still under it.</summary>
+            void Place()
             {
-                var v = new List<Vector3>(); var col = new List<Color>(); var tri = new List<int>();
-                var L = new Vector3(0.4f, 0.8f, -0.45f).normalized;
-                Color Lit(Color c, Vector3 n) { float k = 0.55f + 0.45f * Mathf.Max(0f, Vector3.Dot(n.normalized, L)); return new Color(c.r * k, c.g * k, c.b * k, 1f); }
-                float H = Height;
-                // shaft
-                var shaft = new Color(0.09f, 0.05f, 0.05f);
-                const int N = 8; const float R = 0.024f;
-                for (int i = 0; i < N; i++)
+                foreach (var (tr, delay, up) in parts)
                 {
-                    float a0 = i * Mathf.PI * 2f / N, a1 = (i + 1) * Mathf.PI * 2f / N;
-                    var d0 = new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)); var d1 = new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1));
-                    int s = v.Count;
-                    v.Add(d0 * R); v.Add(d1 * R); v.Add(d1 * R + Vector3.up * H); v.Add(d0 * R + Vector3.up * H);
-                    var n = d0 + d1; for (int j = 0; j < 4; j++) col.Add(Lit(shaft, n));
-                    tri.AddRange(new[] { s, s + 2, s + 1, s, s + 3, s + 2 });
+                    float k = K(t - delay);
+                    tr.localPosition = -up * (1f - k);
+                    tr.gameObject.SetActive(k > 0.001f);
                 }
-                // blade: an arc round a centre beside the shaft's top; the spine outside, the edge inside
-                var spineC = new Color(0.5f, 0.02f, 0.05f); var edgeC = new Color(1f, 0.88f, 0.88f);
-                var C = new Vector3(0.06f, H - 0.58f, 0f); const float Rb = 0.6f; const int M = 18;
-                float th = 0.014f;
-                int prevTop = -1;
-                for (int i = 0; i <= M; i++)
-                {
-                    float u = i / (float)M;
-                    float ang = Mathf.Lerp(100f, -28f, u) * Mathf.Deg2Rad;
-                    var dir = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang), 0f);
-                    float w = 0.2f * Mathf.Pow(1f - u, 0.7f) + 0.004f;
-                    var spine = C + dir * Rb; var edge = C + dir * (Rb - w);
-                    int s = v.Count;
-                    v.Add(spine + Vector3.forward * th); v.Add(spine - Vector3.forward * th); v.Add(edge);
-                    v.Add(spine + Vector3.forward * th); v.Add(spine - Vector3.forward * th); v.Add(edge);
-                    col.Add(Lit(spineC, Vector3.forward - dir * 0.3f)); col.Add(Lit(spineC, -Vector3.forward - dir * 0.3f)); col.Add(Lit(edgeC, -dir));
-                    col.Add(Lit(spineC, dir)); col.Add(Lit(spineC, dir)); col.Add(Lit(edgeC, Vector3.forward));
-                    if (prevTop >= 0)
-                    {
-                        int a = prevTop, b = s;
-                        tri.AddRange(new[] { a, b, a + 2, b, b + 2, a + 2 });             // front face
-                        tri.AddRange(new[] { a + 1, a + 2, b + 1, b + 1, a + 2, b + 2 }); // back face
-                        tri.AddRange(new[] { a + 3, a + 4, b + 3, b + 3, a + 4, b + 4 }); // the spine
-                    }
-                    prevTop = s;
-                }
-                var m = new Mesh { name = "Paradise Lost Scythe" };
-                m.SetVertices(v); m.SetColors(col); m.SetTriangles(tri, 0); m.RecalculateBounds();
-                return m;
+                if (crown) { float k = Mathf.Clamp01(K(t)); crown.localScale = new Vector3(1f, Mathf.Max(0.001f, k), 1f); crown.gameObject.SetActive(k > 0.001f); }
             }
         }
     }

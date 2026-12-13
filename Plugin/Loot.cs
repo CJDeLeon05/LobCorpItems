@@ -10,6 +10,14 @@ namespace LobCorpItems
         internal static readonly string[] Small = { "Valuables/02 Small/Valuable Wizard Love Potion", "Valuables/02 Small/Valuable Museum Car" };
         internal static readonly string[] Big = { "Valuables/04 Big/Valuable Manor Television", "Valuables/04 Big/Valuable Museum Boombox" };
 
+        const int MaxBars = 10;          // past this the gauge's bars are too thin to see: a bar is then a few hits
+        /// <summary>A melee weapon's charge gauge as one bar a hit (how many hits a full charge lasts), at most MaxBars.</summary>
+        internal static int HitBars(ItemMelee melee)
+        {
+            float per = melee ? melee.durabilityDrainOnEnemiesAndPVP : 0f;
+            return per > 0.01f ? Mathf.Clamp(Mathf.RoundToInt(100f / per), 1, MaxBars) : 6;
+        }
+
         /// <summary>Point a shop item's icon camera at its model (its bounds in the item's own space), tipped down by `pitch`
         /// degrees so a flat thing is seen from above, near enough to fill the icon.</summary>
         internal static void FrameIcon(GameObject root, Bounds local, float pitch = 0f, float margin = 1.15f)

@@ -81,7 +81,7 @@ namespace LobCorpItems
             // hits: its damage. Plain hits cost charge as the sword's do (many a charge); Great Split costs a share
             var melee = go.GetComponent<ItemMelee>();
             var battery = go.GetComponent<ItemBattery>();
-            if (battery) battery.batteryBars = Bars;
+            if (battery) battery.batteryBars = Loot.HitBars(melee);    // a bar a plain hit (up to 10 bars)
             foreach (var h in go.GetComponentsInChildren<HurtCollider>(true)) h.enemyDamage = Plugin.MimicryDamage.Value;
 
             var item = Object.Instantiate(baseItem);
@@ -111,7 +111,6 @@ namespace LobCorpItems
         bool busy;
 
         static bool IsHost => SemiFunc.IsMasterClientOrSingleplayer();
-        const int Bars = 6;
         static float SplitCost => 100f * Mathf.Clamp(Plugin.MimicrySplitCost.Value, 0.05f, 1f);
         bool CanSplit => battery && battery.batteryLife >= SplitCost - 2f;   // a little slack: three at 0.33 even after rounding
 

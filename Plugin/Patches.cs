@@ -16,6 +16,11 @@ namespace LobCorpItems
             return now == null || message == now;
         }
 
+        /// <summary>Smile's meals live in the game's save dictionaries: registered as the game makes its own.</summary>
+        [HarmonyPatch(typeof(StatsManager), "Start")]
+        [HarmonyPostfix]
+        static void SaveDictionaries() => Smile.EnsureSaved();
+
         /// <summary>The money counter stays up for a moment after a Magic Bullet shot, though the game hides it in levels.</summary>
         [HarmonyPatch(typeof(SemiUI), nameof(SemiUI.Hide))]
         [HarmonyPrefix]
@@ -60,6 +65,10 @@ namespace LobCorpItems
             catch (System.Exception e) { Plugin.Log.LogError("Mimicry: " + e); }
             try { if (__instance && __instance.GetComponent<SwordTears>()) SwordTears.PlainHit(__instance); }
             catch (System.Exception e) { Plugin.Log.LogError("Sword Sharpened with Tears: " + e); }
+            try { if (__instance && __instance.GetComponent<Diffraction>()) Diffraction.PlainHit(__instance); }
+            catch (System.Exception e) { Plugin.Log.LogError("Diffraction: " + e); }
+            try { if (__instance && __instance.GetComponent<Smile>()) Smile.PlainHit(__instance); }
+            catch (System.Exception e) { Plugin.Log.LogError("Smile: " + e); }
         }
 
         /// <summary>Magic Bullet and In the Name of Love and Hate fire their own way, in place of the gun's own shot (host):

@@ -1,3 +1,9 @@
+- **0.15.0**
+    - New in the shop: three E.G.O. weapons. Gaze ($27-30K), Diffraction ($18-20K) and Smile ($36-40K).
+    - Paradise Lost: Lob Corp's own WhiteNight hit effect now rises out of the floor under whatever it strikes. Upswings no longer strike.
+    - Mimicry: its blade no longer shows inside out.
+    - Charge gauges show at most 10 bars.
+    - About half the download size: the same models and pictures, packed smaller.
 - **0.14.0**
     - New in the shop: six E.G.O. weapons. Gold Rush, Magic Bullet, Mimicry, Paradise Lost, In the Name of Love and Hate, and The Sword Sharpened with Tears.
     - Luminous Bracelet: one per run. Once someone buys it, the shop won't stock it again.

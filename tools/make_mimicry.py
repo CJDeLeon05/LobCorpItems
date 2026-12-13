@@ -45,8 +45,8 @@ if "--probe" in sys.argv:
     sys.exit()
 
 # glTF (right-handed, +y up; the model lies along x, the grip at +x, the blade's flat across y) to Unity
-# (left-handed, +y up): the blade up +y, its width across x, its thickness z. One axis flips, so the winding
-# that faces out in glTF faces out in Unity as it is.
+# (left-handed, +y up): the blade up +y, its width across x, its thickness z. Each triangle's corners are
+# reversed so it faces out in Unity (as it was, every face pointed in and REPO drew the sword inside out).
 grip_lo, grip_hi = -0.35, 0.20                      # the grip, along the model's x (see --probe)
 s = LENGTH / (P[:, 0].max() - P[:, 0].min())
 centre = (grip_lo + grip_hi) / 2                     # the hand goes here: the mesh's origin
@@ -60,7 +60,7 @@ UVu = np.stack([UV[:, 0], 1 - UV[:, 1]], 1)
 with open(os.path.join(OUT, "mimicry.mesh"), "wb") as f:
     f.write(struct.pack("<ii", len(V), len(I)))
     f.write(V.astype("<f4").tobytes()); f.write(Nn.astype("<f4").tobytes()); f.write(UVu.astype("<f4").tobytes())
-    f.write(I.astype("<i4").tobytes())
+    f.write(I.reshape(-1, 3)[:, ::-1].astype("<i4").tobytes())
 print("mesh", len(V), "verts", len(I) // 3, "tris; bounds", V.min(0).round(3), V.max(0).round(3), "scale", round(s, 4))
 print("grip from y", round((grip_hi - centre) * -s, 3), "to", round((grip_lo - centre) * -s, 3), "; pommel end", round(-(P[:,0].max()-centre)*s, 3))
 

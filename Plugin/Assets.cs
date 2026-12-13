@@ -7,7 +7,8 @@ namespace LobCorpItems
 {
     /// <summary>
     /// Models, textures and sounds embedded in the DLL (made by the scripts in tools/):
-    ///   *.mesh: int vertexCount, int indexCount, float3 positions, float3 normals, float2 uvs, int indices (metres, Unity axes)
+    ///   *.mesh: int vertexCount, int indexCount, float3 positions, float3 normals, float2 uvs, int indices (metres, Unity axes),
+    ///           or packed by tools/pack_assets.py ("LCM1": 16-bit numbers, compressed)
     ///   *.png:  textures (a palette of flat colours for the models)
     ///   *.pcm:  mono 16-bit 24 kHz sound
     /// </summary>
@@ -33,6 +34,7 @@ namespace LobCorpItems
         {
             if (meshes.TryGetValue(name, out var cached) && cached) return cached;
             var b = Bytes(name + ".mesh");
+            if (Packed(b, "LCM1")) return meshes[name] = UnpackMesh(name, b);
             int nv = System.BitConverter.ToInt32(b, 0), ni = System.BitConverter.ToInt32(b, 4), o = 8;
             var v = new Vector3[nv]; var n = new Vector3[nv]; var uv = new Vector2[nv]; var idx = new int[ni];
             for (int i = 0; i < nv; i++, o += 12) v[i] = new Vector3(F(b, o), F(b, o + 4), F(b, o + 8));
@@ -48,6 +50,66 @@ namespace LobCorpItems
         }
 
         static float F(byte[] b, int o) => System.BitConverter.ToSingle(b, o);
+
+        internal static bool Packed(byte[] b, string magic) =>
+            b.Length >= 4 && b[0] == magic[0] && b[1] == magic[1] && b[2] == magic[2] && b[3] == magic[3];
+
+        /// <summary>A packed file's compressed body (after its 4-byte mark and two ints), unpacked.</summary>
+        internal static byte[] Inflate(byte[] b)
+        {
+            using (var z = new System.IO.Compression.DeflateStream(new MemoryStream(b, 12, b.Length - 12), System.IO.Compression.CompressionMode.Decompress))
+            using (var o = new MemoryStream())
+            {
+                z.CopyTo(o);
+                return o.ToArray();
+            }
+        }
+
+        /// <summary>16-bit values across lo..hi, stored one axis after another (n each).</summary>
+        internal static Vector3[] Unq(byte[] b, ref int o, int n, Vector3 lo, Vector3 hi)
+        {
+            var a = new Vector3[n]; var s = (hi - lo) / 65535f;
+            for (int i = 0; i < n; i++)
+                a[i] = new Vector3(lo.x + System.BitConverter.ToUInt16(b, o + 2 * i) * s.x,
+                                   lo.y + System.BitConverter.ToUInt16(b, o + 2 * (n + i)) * s.y,
+                                   lo.z + System.BitConverter.ToUInt16(b, o + 2 * (2 * n + i)) * s.z);
+            o += 6 * n;
+            return a;
+        }
+
+        internal static Vector3[] Unn(byte[] b, ref int o, int n)
+        {
+            var a = new Vector3[n];
+            for (int i = 0; i < n; i++)
+                a[i] = new Vector3(System.BitConverter.ToInt16(b, o + 2 * i), System.BitConverter.ToInt16(b, o + 2 * (n + i)), System.BitConverter.ToInt16(b, o + 2 * (2 * n + i))) / 32767f;
+            o += 6 * n;
+            return a;
+        }
+
+        internal static Vector3 V3(byte[] b, int o) => new Vector3(F(b, o), F(b, o + 4), F(b, o + 8));
+
+        static Mesh UnpackMesh(string name, byte[] packed)
+        {
+            int nv = System.BitConverter.ToInt32(packed, 4), ni = System.BitConverter.ToInt32(packed, 8);
+            var b = Inflate(packed);
+            Vector3 lo = V3(b, 0), hi = V3(b, 12);
+            Vector2 ulo = new Vector2(F(b, 24), F(b, 28)), uhi = new Vector2(F(b, 32), F(b, 36));
+            int o = 40;
+            var v = Unq(b, ref o, nv, lo, hi);
+            var n = Unn(b, ref o, nv);
+            var uv = new Vector2[nv]; var us = (uhi - ulo) / 65535f;
+            for (int i = 0; i < nv; i++) uv[i] = new Vector2(ulo.x + System.BitConverter.ToUInt16(b, o + 2 * i) * us.x, ulo.y + System.BitConverter.ToUInt16(b, o + 2 * (nv + i)) * us.y);
+            o += 4 * nv;
+            var idx = new int[ni];
+            if (nv < 65536) for (int i = 0; i < ni; i++) idx[i] = System.BitConverter.ToUInt16(b, o + 2 * i);
+            else for (int i = 0; i < ni; i++) idx[i] = System.BitConverter.ToInt32(b, o + 4 * i);
+            var m = new Mesh { name = name };
+            if (nv > 65535) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.vertices = v; m.normals = n; m.uv = uv; m.triangles = idx;
+            m.RecalculateTangents();
+            m.RecalculateBounds();
+            return m;
+        }
 
         /// <param name="linear">For data rather than colour, such as a normal map.</param>
         internal static Texture2D LoadTexture(string name, bool linear = false)

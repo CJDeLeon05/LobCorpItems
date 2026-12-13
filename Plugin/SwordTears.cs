@@ -77,6 +77,8 @@ namespace LobCorpItems
             foreach (var hc in go.GetComponentsInChildren<HurtCollider>(true)) if (hc.enemyDamage > 0) hc.enemyDamage = Damage;
             var melee = go.GetComponent<ItemMelee>();
             if (melee) melee.durabilityDrainOnEnemiesAndPVP /= UseFactor;
+            var battery = go.GetComponent<ItemBattery>();
+            if (battery) battery.batteryBars = Loot.HitBars(melee);    // a bar a hit (up to 10 bars)
 
             var item = Object.Instantiate(baseItem);
             item.name = PrefabName;

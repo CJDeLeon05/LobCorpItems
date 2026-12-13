@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.14.0";   // keep in sync with manifest.json
+        public const string Version = "0.15.0";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -83,6 +83,10 @@ namespace LobCorpItems
         internal static ConfigEntry<float> MagicBulletRange, MagicBulletPrice, MagicBulletVolume;
         internal static ConfigEntry<float> ParadiseLostWidth, ParadiseLostPrice, ParadiseLostVolume;
         internal static ConfigEntry<int> ParadiseLostDamage;
+        internal static ConfigEntry<int> GazeDps, DiffractionDamage, SmileDamage, SmileDamagePerMeal;
+        internal static ConfigEntry<float> SmilePrice, SmileVolume;
+        internal static ConfigEntry<float> DiffractionPrice, DiffractionVolume;
+        internal static ConfigEntry<float> GazePrice, GazeVolume;
         internal static ConfigEntry<int> GoldRushDamage;
         internal static ConfigEntry<float> GoldRushPrice, GoldRushVolume;
         internal static ConfigEntry<bool> HappySpawns;
@@ -259,6 +263,19 @@ namespace LobCorpItems
             ParadiseLostWidth = Config.Bind(pl, "LineWidth", 0.6f, new ConfigDescription("How far (metres) to either side of where the wielder looks a swing still strikes someone.", new AcceptableValueRange<float>(0.05f, 5f)));
             ParadiseLostPrice = Config.Bind(pl, "PriceMultiplier", 2f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
             ParadiseLostVolume = Config.Bind(pl, "Volume", 1f, new ConfigDescription("Loudness of its strikes.", new AcceptableValueRange<float>(0f, 2f)));
+            const string gz = "Gaze";
+            GazeDps = Config.Bind(gz, "DamagePerSecond", 50, new ConfigDescription("Damage a second to anything in the spinning saw.", new AcceptableValueRange<int>(0, 10000)));
+            GazePrice = Config.Bind(gz, "PriceMultiplier", 1.5f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            GazeVolume = Config.Bind(gz, "Volume", 1f, new ConfigDescription("Loudness of the saw.", new AcceptableValueRange<float>(0f, 2f)));
+            const string sm = "Smile";
+            SmileDamage = Config.Bind(sm, "Damage", 100, new ConfigDescription("Damage of a hit, before any meals.", new AcceptableValueRange<int>(0, 10000)));
+            SmileDamagePerMeal = Config.Bind(sm, "DamagePerMeal", 20, new ConfigDescription("Damage it gains for each orb or head it eats (for the rest of the run).", new AcceptableValueRange<int>(0, 1000)));
+            SmilePrice = Config.Bind(sm, "PriceMultiplier", 2f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            SmileVolume = Config.Bind(sm, "Volume", 1f, new ConfigDescription("Loudness of its hits and meals.", new AcceptableValueRange<float>(0f, 2f)));
+            const string df = "Diffraction";
+            DiffractionDamage = Config.Bind(df, "Damage", 50, new ConfigDescription("Damage of a hit.", new AcceptableValueRange<int>(0, 10000)));
+            DiffractionPrice = Config.Bind(df, "PriceMultiplier", 1f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
+            DiffractionVolume = Config.Bind(df, "Volume", 1f, new ConfigDescription("Loudness of its hits.", new AcceptableValueRange<float>(0f, 2f)));
 
             Try("One Sin and Hundreds of Good Deeds", OneSin.BuildAndRegister);
             Try("The Red Shoes", RedShoes.BuildAndRegister);
@@ -280,6 +297,9 @@ namespace LobCorpItems
             Try("The Sword Sharpened with Tears", SwordTears.BuildAndRegister);
             Try("Paradise Lost", ParadiseLost.BuildAndRegister);
             Try("Gold Rush", GoldRush.BuildAndRegister);
+            Try("Gaze", Gaze.BuildAndRegister);
+            Try("Diffraction", Diffraction.BuildAndRegister);
+            Try("Smile", Smile.BuildAndRegister);
             Try("Apocalypse Bird's eggs", BirdEgg.BuildAndRegister);
         }
 
