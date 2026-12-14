@@ -1,104 +1,98 @@
 - **0.15.0**
     - New in the shop: three E.G.O. weapons. Gaze ($27-30K), Diffraction ($18-20K) and Smile ($36-40K).
-    - Paradise Lost: Lob Corp's own WhiteNight hit effect now rises out of the floor under whatever it strikes. Upswings no longer strike.
+    - Paradise Lost: a WhiteNight hit effect rises out of the floor under whatever it strikes. Upswings no longer strike.
     - Mimicry: its blade no longer shows inside out.
     - Charge gauges show at most 10 bars.
-    - About half the download size: the same models and pictures, packed smaller.
+    - About half the download size.
 - **0.14.0**
     - New in the shop: six E.G.O. weapons. Gold Rush, Magic Bullet, Mimicry, Paradise Lost, In the Name of Love and Hate, and The Sword Sharpened with Tears.
-    - Luminous Bracelet: one per run. Once someone buys it, the shop won't stock it again.
+    - Luminous Bracelet: one per run.
     - New shop prices: Luminous Bracelet $12-16K (was $4-6K), The Heart of Aspiration $5-7K (was $2.5-4K), Notes from a Crazed Researcher $3-4.5K (was $2.5-4K), Giant Tree Sap $6-9K (was $2-3.5K).
 - **0.13.3**
-    - Backward Clock: it turns up in wide spots (where the game puts its griffin statue and piano) instead of tall, narrow ones.
-    - The big ones (Backward Clock, You Must Be Happy, We Can Change Anything, Flesh Idol, Mirror of Adjustment, One Sin): if a level puts one somewhere it doesn't fit, like half in a wall or tipped on stairs, it's moved to a spot where it does.
-    - Backward Clock: whoever turned it last now dies in the restarted level, as they should. Sometimes they lived.
-    - Red Shoes: on your feet your leg goes in at the heel, not the toe, and the shoes don't sink into the floor when you walk.
+    - Backward Clock: turns up in wide spots instead of tall, narrow ones.
+    - The big ones (Backward Clock, You Must Be Happy, We Can Change Anything, Flesh Idol, Mirror of Adjustment, One Sin) are moved if they spawn half in a wall or tipped on stairs.
+    - Backward Clock: whoever turned it last now always dies in the restarted level.
+    - Red Shoes: they sit on your feet properly and don't sink into the floor when you walk.
 - **0.13.2**
-    - Heart of Aspiration and Notes from a Crazed Researcher: one of each per run. Once someone buys one, the shop won't stock it again.
+    - Heart of Aspiration and Notes from a Crazed Researcher: one of each per run.
 - **0.13.1**
-    - You Must Be Happy: everyone can now see its YES/NO screen, not just the one inside.
-    - You Must Be Happy: you can walk into it instead of having to jump up onto its floor.
+    - You Must Be Happy: everyone can see its YES/NO screen, not just the one inside.
+    - You Must Be Happy: you can walk into it instead of jumping up.
     - Flesh Idol: its hint now says to hold [E] to pray.
-    - Don't Touch Me: with your arms gone you can't take things out of your inventory or hold up the map.
-    - Luminous Bracelet: it now works from your inventory, like the Heart of Aspiration, instead of being put on with [E]. Taking it out of your inventory while hurt counts as taking it off.
-    - Luminous Bracelet: a turquoise glow closes in from the edges of your screen while it has nothing left to heal.
-    - One Sin and Hundreds of Good Deeds: a confession heals 10 health (was 5), and the first one comes after 2 seconds of kneeling (FirstConfessSeconds); the ones after still take 6. It also shows the heal flash when you're already at full health. The heal setting is now HealAmount.
-    - Red Shoes: 1.5 times bigger, and they look the same on your feet as on the floor (they used to be stretched flat). The FitOnFoot setting is gone.
-    - Red Shoes: a player can only wear one pair at a time.
+    - Don't Touch Me: with your arms gone you can't use your inventory or the map.
+    - Luminous Bracelet: works from your inventory instead of being put on with [E]. Taking it out while hurt counts as taking it off.
+    - Luminous Bracelet: a turquoise glow closes in on your screen while it has nothing left to heal.
+    - One Sin and Hundreds of Good Deeds: a confession heals 10 (was 5), and the first comes after 2 seconds of kneeling; the rest still take 6.
+    - Red Shoes: 1.5 times bigger, and no longer stretched flat on your feet.
+    - Red Shoes: one pair per player.
     - Don't Touch Me isn't always what it looks like.
-    - Don't Touch Me: the box is lit properly now instead of looking almost black.
-    - Don't Touch Me: the cracked screen looks like real broken glass.
+    - Don't Touch Me: no longer looks almost black, and its cracked screen looks like real broken glass.
 - **0.13.0**
-    - New: Apocalypse Bird's Eggs (Big Bird, Long Bird and Small Bird). A level has all three or none (ChancePerLevel). They break as easily as a potion. Break one and everyone sees that bird's page of the story; break all three in one level and you'll find out.
+    - New: Apocalypse Bird's Eggs (Big Bird, Long Bird and Small Bird). A level has all three or none. Break one and everyone sees that bird's page of the story; break all three in one level and you'll find out.
 - **0.12.5**
-    - Red Shoes: only players who actually see them can end up wearing them (shoes behind you counted as seen).
-    - Red Shoes stay put while they sit in a cart or the extraction point.
-    - Red Shoes: hold them for 20 seconds (HoldSeconds) without letting go and they go on your feet.
+    - Red Shoes: only players who actually see them can end up wearing them.
+    - Red Shoes stay put in a cart or the extraction point.
+    - Red Shoes: hold them for 20 seconds and they go on your feet.
     - Giant Tree Sap and the Luminous Bracelet: at most one of each in the shop.
 - **0.12.4**
-    - You Must Be Happy is reshaped from its Lob Corp sprite, and painted with it: a squat riveted dome, springs standing out round it and its screen in a frame on its front, over the low riveted box you stand on (steps up at the front). The ring of rods between them stays.
+    - You Must Be Happy has a new model based on its Lob Corp sprite.
     - Don't Touch Me never does the same thing twice in a row, and its cracks build up on your screen until the level ends.
-    - Don't Touch Me: in multiplayer, only the one who pressed it gets what's coming to them.
-    - Don't Touch Me still turns up when the level has no free loot spot left: it stands on the floor by a walkway instead.
+    - Don't Touch Me: in multiplayer, only the one who pressed it is affected.
+    - Don't Touch Me still turns up when the level has no free loot spot left.
 - **0.12.3**
-    - You Must Be Happy: YES glows blue on its screen, as in Lob Corp (NO stays red), and so does its light.
-    - One Sin's halo is 30% fainter, easier to see through.
-    - Backward Clock: as in Lob Corp, each tube it lights catches a digit of the time then (HH:MM, the host's clock); winding back, that time runs backwards.
-    - Backward Clock: four cranks light its four tubes; it winds back on the fifth (was the fourth).
-    - Backward Clock: its tubes are see-through glass, with their numbers glowing inside (they were hidden in solid tubes).
-    - You Must Be Happy gives a real upgrade: one each time (health, stamina, strength or speed, as from the shop, kept in your save) on YES, or takes one on NO. Each use costs it 20% of its value. Use it 3 times in one level (TooHappyAt) and you're too happy: the next level takes you a few seconds in. The sixth use in a level still bursts you. It weighs 4 (was 5).
+    - You Must Be Happy: YES glows blue (NO stays red).
+    - One Sin's halo is fainter.
+    - Backward Clock: each tube it lights shows a digit of the current time, which runs backwards as it winds back.
+    - Backward Clock: winds back on the fifth crank (was the fourth).
+    - Backward Clock: its tubes are see-through glass with glowing numbers.
+    - You Must Be Happy gives a permanent upgrade on YES or takes one on NO. Each use costs it 20% of its value. Use it 3 times in one level and the next level kills you a few seconds in; the sixth use still bursts you. Weighs 4 (was 5).
 - **0.12.2**
-    - New mod description.
+    - No gameplay changes.
 - **0.12.1**
-    - We Can Change Anything: every turn of its screws hurts the same (5, DamagePerTurn); they just come faster.
-    - We Can Change Anything: each turn makes it worth 2% more (was 1%; ValuePercentPerTurn).
-    - Every item shows its name while you hold it, before what [E] does.
-    - The Notes from a Crazed Researcher work as themselves: every copy in a level acted as a Heart (no model, a strength boost instead of stamina).
-    - The Heart of Aspiration and the Notes no longer show an [E] they don't use.
-    - The Heart of Aspiration and the Notes are shelved with the tools in the shop, not with the health packs (the Sap and the Bracelet, which heal, stay there).
+    - We Can Change Anything: every turn hurts the same (5), they just come faster, and each makes it worth 2% more (was 1%).
+    - Every item shows its name while you hold it.
+    - Fixed Notes from a Crazed Researcher acting as a Heart of Aspiration.
+    - The Heart of Aspiration and the Notes no longer show an unused [E], and are shelved with the tools.
     - The heart beats much more quietly.
-    - After the Backward Clock's flash, your controls come back (they could stay locked).
+    - Fixed controls staying locked after the Backward Clock's flash.
 - **0.12.0**
-    - Test build: We Can Change Anything, loot. A semibot-shaped iron maiden, a little taller than you. Hold it and press [E] to step inside. You won't get out. Each turn of its screws hurts more than the last and makes it worth 1% more; when you die, it spits your head out.
-    - Test build: Mirror of Adjustment, loot. Hold it and press [E] to face yourself: your upgrades are shuffled, the same number in all dealt out again at random. Face it twice in a level and you come back with fewer.
-    - Test build: You Must Be Happy, loot. A booth with a screen that says YES or NO. Step inside and the word starts flipping, faster and faster; press [E] or step out to stop it. The longer you waited, the more health, stamina, strength and speed it gives you on YES (or takes on NO) until the level ends. Don't be too happy, and don't use it six times in one level. Any stop counts for at least one upgrade; it tells you how long you lasted.
+    - Test build: We Can Change Anything, loot. Step inside and you won't get out. Each turn of its screws hurts more and makes it worth more; when you die, it spits your head out.
+    - Test build: Mirror of Adjustment, loot. Face yourself and your upgrades are shuffled at random. Face it twice in a level and you come back with fewer.
+    - Test build: You Must Be Happy, loot. Step inside and the screen flips between YES and NO, faster and faster; stop it to win (or lose) health, stamina, strength and speed until the level ends. Don't use it six times in one level.
 - **0.11.1**
-    - The Backward Clock is as big as it was in the facility: a little taller than an employee, and heavy (but one person can still lift it).
+    - The Backward Clock is a little taller than an employee, and heavy, but one person can still lift it.
     - You're Bald... keeps its own hair until it has taken someone's.
 - **0.11.0**
-    - Test build: three shop items, shelved with the health packs. The Heart of Aspiration (more strength while it's in your inventory), Notes from a Crazed Researcher (more stamina while they're in your inventory) and Giant Tree Sap (drink to heal).
+    - Test build: three shop items. The Heart of Aspiration (more strength while in your inventory), Notes from a Crazed Researcher (more stamina while in your inventory) and Giant Tree Sap (drink to heal).
 - **0.10.0**
     - Shelter from the 27th of March has moved to its own mod, ShelterFromThe27thOfMarch.
 - **0.9.0**
-    - Test build: Luminous Bracelet, a shop item (shelved with the health packs).
-    - Shelter: its door no longer turns up on furniture and is industrial grey; Company P's logo shows on the door and the chests; the lockers stand by the shelves and their doors swing when grabbed, as the game's own do; the pallet of boxes fits between the chests; the pillars are clear of the bed.
+    - Test build: Luminous Bracelet, a shop item.
+    - Shelter: its door no longer turns up on furniture, and the room got Company P's logo and tidier furniture.
     - Shelter: monsters no longer get stuck leaving and coming back while players are inside.
 - **0.8.0**
-    - Test build: Shelter from the 27th of March.
-    - Its concrete has real texture (panel seams, tie holes, streaks, cracks), matte, not shiny; and more blood, of every size.
-    - Its lockers open and shut (and sit clear of the windows); you come in facing the room and leave with your back to the door.
-    - No lag spike at the start of a level: its furniture loads in the background.
-    - Fixed constant lag while its door is in the level (it flooded the log with a warning every frame).
-    - Its breaches are limited: 6 different tier 2/3 monsters each time, single ones (no packs), a few at a time, and 20 in a level at most.
-    - The shelter: dark, lit only through its windows; A01/A02 painted on the pillars; Company P's chests with its own logo; Lobotomy Corporation's blood; shelves, lockers, barrels and a bed borrowed from REPO's levels, all in industrial grey.
+    - Test build: Shelter from the 27th of March. A dark concrete shelter lit only through its windows, with lockers that open and shut.
+    - No lag spike at the start of a level.
+    - Fixed constant lag while its door is in the level.
+    - Its breaches are limited: 6 different tier 2/3 monsters, single ones, a few at a time, and 20 in a level at most.
 - **0.7.0**
     - Test build: Backward Clock.
-    - Flesh Idol (and the clock) stay upright while held, front toward you, and are lighter in the hands; praying no longer drags the idol into the floor.
-    - One Sin: no wait between confessions, but each heals less (5) and takes longer (6 s of kneeling).
-    - Fixed the mod not loading since 0.4.0 (two settings sections had an apostrophe in their names).
-    - Theresia and You're Bald keep the potion's body but no longer its glass: no glassy shine or see-through tutu, solid knocks, and they don't shatter when dropped. The ballerina's brightness is a setting (DancerBrightness).
+    - Flesh Idol and the clock stay upright while held and are lighter; praying no longer drags the idol into the floor.
+    - One Sin: no wait between confessions, but each heals less (5) and takes 6 s of kneeling.
+    - Fixed the mod not loading since 0.4.0.
+    - Theresia and You're Bald no longer look or break like glass. The ballerina's brightness is a setting (DancerBrightness).
 - **0.6.0**
     - Test build: Flesh Idol.
 - **0.5.0**
     - Test build: Don't Touch Me.
-    - You're Bald: takes hair only at a touch; held, it can call for everyone to be bald, and everyone sees it when they are.
+    - You're Bald: takes hair only at a touch; held, it can make everyone bald.
 - **0.4.0**
     - Test build: You're Bald...
-    - Theresia: a smoother body, carved statue eyes, a pointed nose, ears and a scrunchie; her tune takes a quarter of the space.
+    - Theresia: a better-looking statue.
 - **0.3.0**
     - Test build: Theresia.
-    - Red Shoes: when the wearer dies they come off and drop where the wearer fell.
-    - One Sin: bigger, aged bone, a level crown snug on the skull, thorns round both arms; praying, his halo and a stray TV noise fixed. His spawn id is now "Valuable OneBadManyGood".
+    - Red Shoes: when the wearer dies they drop where the wearer fell.
+    - One Sin: bigger and better-looking, and praying fixed.
 - **0.2.0**
     - Test build: The Red Shoes.
 - **0.1.0**
