@@ -1,3 +1,13 @@
+- **0.15.1**
+    - The shop weapons now turn up in the arena after a team wipe (all but In the Name of Love and Hate, which heals players). Magic Bullet's shots are free there.
+    - Gold Rush: its punches now land, for 100 damage. The portal uses a third of the gauge.
+    - Gaze: the saw does 30 damage a tick (was 10), five ticks a second.
+    - The Sword Sharpened with Tears: 75 damage (was 50), for its hits and its summoned copy.
+    - In the Name of Love and Hate: 75 damage a bolt (was 50).
+    - Smile: each meal also heals whoever holds it 20.
+    - Mimicry: held edge-down when you take it out or raise it, not flat.
+    - You Must Be Happy: YES and NO switch much faster from the start, and you can't stop it in the first second. Once it says "Too happy" (your third use in a level), your next use that level kills you. It no longer kills you at the start of the next level.
+    - Config: settings you never changed now follow the mod's new numbers, including the 0.14.0 prices. Ones you changed stay as you set them.
 - **0.15.0**
     - New in the shop: three E.G.O. weapons. Gaze ($27-30K), Diffraction ($18-20K) and Smile ($36-40K).
     - Paradise Lost: a WhiteNight hit effect rises out of the floor under whatever it strikes. Upswings no longer strike.

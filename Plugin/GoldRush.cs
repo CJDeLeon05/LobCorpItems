@@ -8,7 +8,8 @@ namespace LobCorpItems
 {
     /// <summary>
     /// Gold Rush, King of Greed's E.G.O. weapon (Lobotomy Corporation; her charge in Library of Ruina). A shop item
-    /// built on REPO's own sword, so it punches like the sword swings. Its charge is three bars. [E] costs one: a
+    /// built on REPO's own sword, so it punches like the sword swings: a plain hit deals 100 and costs charge as the
+    /// sword's does. [E] costs a third of a full charge (RushCost): a
     /// golden portal opens in front of the wielder, they wind up, charge into it, come out of another portal in a
     /// random corridor somewhere else on the level, and keep charging a short way. Every monster and player in the
     /// way of either charge takes the hit. The portal is Ruina's own (KingOfGreed_Portal's three rings), the sounds
@@ -21,7 +22,9 @@ namespace LobCorpItems
         const string Mesh = "goldrush";
         const float Size = 2.2f;                   // the model is a real hand's size; King of Greed's fist is bigger
         const float WristUp = 0.06f * Size;        // the wrist sits this far above the mesh's origin (the cuff's end)
-        const int Bars = 3;
+        const int HitDamage = 100;                 // a plain hit on a monster
+        const float RushCost = 33f;                // share of a full charge (%) a rush uses: three a charge
+        const float Reach = 0.35f;                 // a punch lands this far past the knuckles
         const float EntryAhead = 2f, Speed = 18f, ExitSpeed = 16f, ExitDash = 5f, HitRadius = 1.3f, WindUp = 0.55f;
 
         internal static void BuildAndRegister()
@@ -62,15 +65,26 @@ namespace LobCorpItems
             if (blade) { blade.localPosition = b.center; blade.localScale = new Vector3(b.size.x * 0.9f, b.size.y, b.size.z * 0.9f); }
             var cube = go.transform.Find("ItemEquipCube");
             if (cube) { cube.localPosition = b.center; cube.localScale = new Vector3(b.size.x * 0.6f, b.size.y, b.size.z * 0.6f); }
-            float stretch = b.max.y / 0.63f;
+            // what a punch hits: from the cuff to a little past the knuckles, broader than the sword's blade. The Swing Point
+            // stays where the sword's is: the game tells a swing by how far that point moves, and at the fist it never moves enough
             var hurt = go.transform.Find("Hurt Collider Rotation/Hurt Collider");
-            if (hurt) { hurt.localScale = Vector3.Scale(hurt.localScale, new Vector3(1.6f, stretch, 1.6f)); hurt.localPosition = Vector3.Scale(hurt.localPosition, new Vector3(1f, stretch, 1f)); }
-            var swing = go.transform.Find("Swing Point");
-            if (swing) swing.localPosition = new Vector3(0f, b.max.y * 0.85f, 0f);
+            var box = hurt ? hurt.GetComponent<BoxCollider>() : null;
+            if (box)
+            {
+                Vector3 was = hurt.localScale, mid = hurt.localPosition + Vector3.Scale(box.center, was);
+                float lo = b.min.y, hi = b.max.y + Reach;
+                var now = new Vector3(was.x * 1.6f, (hi - lo) / box.size.y, was.z * 1.6f);
+                mid.y = (lo + hi) / 2f - hurt.parent.localPosition.y;
+                hurt.localScale = now;
+                hurt.localPosition = mid - Vector3.Scale(box.center, now);
+            }
+            else Plugin.Log.LogWarning($"{DisplayName}: no hit box on the sword it's built on; plain hits keep the sword's.");
             Loot.FrameIcon(go, b);
 
             var battery = go.GetComponent<ItemBattery>();
-            if (battery) battery.batteryBars = Bars;
+            var melee = go.GetComponent<ItemMelee>();
+            if (battery) battery.batteryBars = Loot.HitBars(melee);    // a bar a plain hit (up to 10 bars)
+            foreach (var hc in go.GetComponentsInChildren<HurtCollider>(true)) hc.enemyDamage = HitDamage;
 
             var item = Object.Instantiate(baseItem);
             item.name = PrefabName;
@@ -88,7 +102,7 @@ namespace LobCorpItems
             go.AddComponent<GoldRush>();
             if (REPOLib.Modules.Items.RegisterItem(go.GetComponent<ItemAttributes>()) == null)
                 throw new System.Exception("REPOLib refused to register it (see REPOLib errors above).");
-            Plugin.Log.LogInfo($"{DisplayName}: {Bars} rushes a charge, {Plugin.GoldRushDamage.Value} a rush, ${value.valueMin * 4f / 1000f:0.#}-{value.valueMax * 4f / 1000f:0.#}K in the shop (the sword's x{Plugin.GoldRushPrice.Value}).");
+            Plugin.Log.LogInfo($"{DisplayName}: {HitDamage} a hit, {Plugin.GoldRushDamage.Value} a rush ({RushCost:0.#}% charge), ${value.valueMin * 4f / 1000f:0.#}-{value.valueMax * 4f / 1000f:0.#}K in the shop (the sword's x{Plugin.GoldRushPrice.Value}).");
         }
 
         PhysGrabObject grab;
@@ -98,8 +112,7 @@ namespace LobCorpItems
         bool rushingMine;                          // the wielder's own game, through a rush: the fist can't be let go
 
         static bool IsHost => SemiFunc.IsMasterClientOrSingleplayer();
-        static float BarSize => 100f / Bars;
-        bool CanRush => battery && battery.batteryLifeInt >= 1;          // a bar showing (the game rounds, and shows one while any charge is left)
+        bool CanRush => battery && battery.batteryLife >= RushCost - 2f;   // a little slack: three at 0.33 even after rounding
 
         static string hint;
         static string Hint => hint ??= DisplayName + " - Rush <color=#FFFFFF>[" + SemiFunc.InputDisplayReplaceTags("[interact]") + "]</color>";
@@ -175,7 +188,7 @@ namespace LobCorpItems
         public void GoRPC(int user, Vector3 from, Vector3 fwd, Vector3 exit, Vector3 exitDir)
         {
             busy = true;
-            if (battery) { battery.RemoveFullBar(1); battery.TriggerSmallBatteryDeduction(); }        // one shown bar, the game's way
+            if (battery) { battery.batteryLife = Mathf.Max(0f, battery.batteryLife - RushCost); battery.TriggerSmallBatteryDeduction(); }
             StartCoroutine(Rush(user, from, fwd, exit, exitDir));
         }
 
@@ -282,6 +295,12 @@ namespace LobCorpItems
                 if (IsHost && !p.deadSet && !p.isDisabled && p.playerHealth) p.playerHealth.HurtOther(dmg, p.transform.position, false, -1);
             }
             if (IsHost) Plugin.Log.LogDebug($"{DisplayName}: rushed through {enemies.Length} monster(s) and {players.Length} player(s).");
+        }
+
+        /// <summary>A plain hit on a monster or player (every game): the rush's own hit sound.</summary>
+        internal static void PlainHit(ItemMelee melee)
+        {
+            Assets.Play(Assets.LoadSound("goldrush_hit"), melee.transform, Plugin.GoldRushVolume.Value, 15f);
         }
 
         static PlayerAvatar PlayerFrom(int viewId)

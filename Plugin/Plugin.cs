@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.15.0";   // keep in sync with manifest.json
+        public const string Version = "0.15.1";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -96,6 +96,17 @@ namespace LobCorpItems
         private void Awake()
         {
             Log = Logger;
+            // numbers the player never changed follow the mod's defaults (see ConfigUpdate)
+            try
+            {
+                if (System.IO.File.Exists(Config.ConfigFilePath))
+                {
+                    System.IO.File.WriteAllLines(Config.ConfigFilePath, ConfigUpdate.WithoutUntouched(System.IO.File.ReadAllLines(Config.ConfigFilePath)));
+                    Config.Reload();
+                }
+            }
+            catch (System.Exception e) { Log.LogWarning("Couldn't bring the config's untouched numbers up to date: " + e.Message); }
+
             const string s = "One Sin and Hundreds of Good Deeds";
             OneSinSpawns = Config.Bind(s, "SpawnsInLevels", true, "Levels can place him like any other valuable. Takes effect after a restart.");
             OneSinValueMin = Config.Bind(s, "ValueMin", 4000, "Lowest value. Takes effect after a restart.");
@@ -213,7 +224,7 @@ namespace LobCorpItems
             HappySpawns = Config.Bind(hy, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
             HappyValueMin = Config.Bind(hy, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
             HappyValueMax = Config.Bind(hy, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
-            HappyDoomUses = Config.Bind(hy, "TooHappyAt", 3, "Use it this many times in one level and you're too happy: the next level takes you a few seconds in. 0: never.");
+            HappyDoomUses = Config.Bind(hy, "TooHappyAt", 3, "Use it this many times in one level and you're too happy: the next use that level kills you. 0: the sixth use does.");
             HappyVolume = Config.Bind(hy, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
             const string eg = "Apocalypse Bird Eggs";
@@ -228,7 +239,10 @@ namespace LobCorpItems
             EggSlamJolt = Config.Bind(eg, "SlamJolt", 6f, new ConfigDescription("How hard the slam jolts the screen, against the hardest hit the game itself allows.", new AcceptableValueRange<float>(1f, 15f)));
             EggBuildUp = Config.Bind(eg, "BuildUp", 2.5f, new ConfigDescription("How hard the ground shakes by the end of the cry before the slam, against the game's own strongest rumble.", new AcceptableValueRange<float>(0.5f, 8f)));
 
-            new HarmonyLib.Harmony(Guid).PatchAll(typeof(Patches));
+            var harmony = new HarmonyLib.Harmony(Guid);
+            harmony.PatchAll(typeof(Patches));
+            try { harmony.PatchAll(typeof(ArenaItems)); }
+            catch (System.Exception e) { Log.LogError("The arena hook couldn't attach to the game (an update may have changed it): " + e.Message); }
             const string mi = "Mimicry";
             MimicrySplitCost = Config.Bind(mi, "GreatSplitCost", 0.33f, new ConfigDescription("Share of a full charge Great Split: Horizontal uses (0.33: three a charge). Plain hits cost charge as the sword's do.", new AcceptableValueRange<float>(0.05f, 1f)));
             MimicryDamage = Config.Bind(mi, "HitDamage", 150, new ConfigDescription("Damage of a plain hit on a monster. Takes effect after a restart.", new AcceptableValueRange<int>(0, 10000)));
@@ -244,12 +258,12 @@ namespace LobCorpItems
             MagicBulletPrice = Config.Bind(mb, "PriceMultiplier", 0.75f, new ConfigDescription("Its price against REPO's own shotgun (1 = the shotgun's own shop price). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
             MagicBulletVolume = Config.Bind(mb, "Volume", 1f, new ConfigDescription("Loudness of its shots.", new AcceptableValueRange<float>(0f, 2f)));
             const string lh = "In the Name of Love and Hate";
-            LoveHateDamage = Config.Bind(lh, "Damage", 50, new ConfigDescription("Damage of each bolt to the monster it reaches. A pale bolt (one in ten) also takes 15% of the monster's own health.", new AcceptableValueRange<int>(0, 10000)));
+            LoveHateDamage = Config.Bind(lh, "Damage", 75, new ConfigDescription("Damage of each bolt to the monster it reaches. A pale bolt (one in ten) also takes 15% of the monster's own health.", new AcceptableValueRange<int>(0, 10000)));
             LoveHateHeal = Config.Bind(lh, "Heal", 10, new ConfigDescription("Health each bolt gives a player it passes (twice this for a pale bolt).", new AcceptableValueRange<int>(0, 100)));
             LoveHatePrice = Config.Bind(lh, "PriceMultiplier", 1.7f, new ConfigDescription("Its price against REPO's own handgun (1 = the handgun's own shop price). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
             LoveHateVolume = Config.Bind(lh, "Volume", 1f, new ConfigDescription("Loudness of its shots.", new AcceptableValueRange<float>(0f, 2f)));
             const string st = "The Sword Sharpened with Tears";
-            SwordTearsDamage = Config.Bind(st, "Damage", 50, new ConfigDescription("Damage of a hit, and of the copy [E] summons to pierce a monster. Takes effect after a restart.", new AcceptableValueRange<int>(0, 10000)));
+            SwordTearsDamage = Config.Bind(st, "Damage", 75, new ConfigDescription("Damage of a hit, and of the copy [E] summons to pierce a monster. Takes effect after a restart.", new AcceptableValueRange<int>(0, 10000)));
             SwordTearsPrice = Config.Bind(st, "PriceMultiplier", 1.75f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
 
             SwordTearsVolume = Config.Bind(st, "Volume", 1f, new ConfigDescription("Loudness of its copy appearing and piercing.", new AcceptableValueRange<float>(0f, 2f)));
@@ -264,7 +278,7 @@ namespace LobCorpItems
             ParadiseLostPrice = Config.Bind(pl, "PriceMultiplier", 2f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
             ParadiseLostVolume = Config.Bind(pl, "Volume", 1f, new ConfigDescription("Loudness of its strikes.", new AcceptableValueRange<float>(0f, 2f)));
             const string gz = "Gaze";
-            GazeDps = Config.Bind(gz, "DamagePerSecond", 50, new ConfigDescription("Damage a second to anything in the spinning saw.", new AcceptableValueRange<int>(0, 10000)));
+            GazeDps = Config.Bind(gz, "DamagePerSecond", 150, new ConfigDescription("Damage a second to anything in the spinning saw.", new AcceptableValueRange<int>(0, 10000)));
             GazePrice = Config.Bind(gz, "PriceMultiplier", 1.5f, new ConfigDescription("Its price against REPO's own sword (1 = the sword's own $18-20K in the shop). Takes effect after a restart.", new AcceptableValueRange<float>(0.1f, 20f)));
             GazeVolume = Config.Bind(gz, "Volume", 1f, new ConfigDescription("Loudness of the saw.", new AcceptableValueRange<float>(0f, 2f)));
             const string sm = "Smile";

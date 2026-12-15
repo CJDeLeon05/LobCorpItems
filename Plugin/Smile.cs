@@ -9,7 +9,7 @@ namespace LobCorpItems
     /// Smile, the Mountain of Smiling Bodies' E.G.O. weapon (Lobotomy Corporation). A shop item built on REPO's own
     /// sledgehammer: a lump of fused black bodies with pale faces and a giant mouth. When its mouth touches a monster's
     /// orb or a dead player's head, the mouth opens and eats it: the orb is gone (and its money with it), the head is gone
-    /// (so that player can't be revived this level). Every meal gives whoever holds it a real strength upgrade, as the
+    /// (so that player can't be revived this level). Every meal heals whoever holds it 20 and gives them a real strength upgrade, as the
     /// shop's, and the hammer +20 damage for the rest of the run. The model is built from Lob Corp's weapon sprite
     /// (MouthHammer, shut, with the mouth's half-open and open poses it eases between); the sounds are Lob Corp's: the weapon's hit (Weapons/hammer) and the Mountain growing (Danggo_LevelUp with Voice1 or Voice2, at random, as Lob Corp plays it).
     /// </summary>
@@ -18,6 +18,7 @@ namespace LobCorpItems
         internal const string PrefabName = "Item Smile";
         internal const string DisplayName = "Smile";
         const float Scale = 1.1f;                      // the model is 1.5 m; this makes it about 1.65
+        const int HealPerMeal = 20;                    // health each meal gives whoever holds it
         const float OpenFor = 0.6f;                    // the mouth stays open this long after a meal
         const float Smell = 0.9f;                      // an orb or a dead head this close to the mouth opens it
         const float Bite = 0.35f;                      // and this close (past the head's own size) it's eaten
@@ -276,6 +277,8 @@ namespace LobCorpItems
             var p = WhoIs(who);
             string id = p ? SemiFunc.PlayerGetSteamID(p) : null;
             if (id != null && PunManager.instance) PunManager.instance.UpgradePlayerGrabStrength(id, 1);
+            // and a meal heals them (their own game heals its own player)
+            if (p && p.playerHealth && (!SemiFunc.IsMultiplayer() || p.photonView.IsMine)) p.playerHealth.Heal(HealPerMeal, true);
         }
 
         /// <summary>Puts the mouth at t (0 shut, 1 open), between the half-open and open poses.</summary>

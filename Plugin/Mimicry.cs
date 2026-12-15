@@ -60,7 +60,7 @@ namespace LobCorpItems
             foreach (var (t, m) in new[] { (healthy, mat), (broken, dim) })
             {
                 if (!t) continue;
-                // turned a quarter round its length: the edge leads the swing (edge-down when wound up), not the flat
+                // turned a quarter round its length: the sharp edge is down at rest (see hittingSideAngle below)
                 t.localPosition = at; t.localRotation = Quaternion.Euler(0f, 90f, 0f); t.localScale = Vector3.one;
                 t.GetComponent<MeshFilter>().sharedMesh = mesh;
                 t.GetComponent<MeshRenderer>().sharedMaterial = m;
@@ -80,6 +80,13 @@ namespace LobCorpItems
 
             // hits: its damage. Plain hits cost charge as the sword's do (many a charge); Great Split costs a share
             var melee = go.GetComponent<ItemMelee>();
+            if (melee)
+            {
+                // the game turns a held weapon so its edge leads the swing, and takes the edge to be on the sword's side (+X).
+                // Ours is in front (+Z) and there's only one: told so, it's edge-down when drawn or raised, not flat
+                melee.symmetricalSides = false;
+                melee.hittingSideAngle = -90f;
+            }
             var battery = go.GetComponent<ItemBattery>();
             if (battery) battery.batteryBars = Loot.HitBars(melee);    // a bar a plain hit (up to 10 bars)
             foreach (var h in go.GetComponentsInChildren<HurtCollider>(true)) h.enemyDamage = Plugin.MimicryDamage.Value;

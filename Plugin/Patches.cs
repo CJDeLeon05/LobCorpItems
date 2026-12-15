@@ -63,6 +63,8 @@ namespace LobCorpItems
         {
             try { if (__instance && __instance.GetComponent<Mimicry>()) Mimicry.PlainHit(__instance); }
             catch (System.Exception e) { Plugin.Log.LogError("Mimicry: " + e); }
+            try { if (__instance && __instance.GetComponent<GoldRush>()) GoldRush.PlainHit(__instance); }
+            catch (System.Exception e) { Plugin.Log.LogError("Gold Rush: " + e); }
             try { if (__instance && __instance.GetComponent<SwordTears>()) SwordTears.PlainHit(__instance); }
             catch (System.Exception e) { Plugin.Log.LogError("Sword Sharpened with Tears: " + e); }
             try { if (__instance && __instance.GetComponent<Diffraction>()) Diffraction.PlainHit(__instance); }

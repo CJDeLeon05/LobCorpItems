@@ -143,12 +143,15 @@ namespace LobCorpItems
             Ammo.Show(this);
         }
 
+        /// <summary>What a shot costs: free in the arena, where the run's money is gone.</summary>
+        static int Cost => SemiFunc.RunIsArena() ? 0 : Mathf.Max(0, Plugin.MagicBulletCost.Value);
+
         /// <summary>The host: in place of the shotgun's own shot (ItemGun.Shoot). False is a dry fire.</summary>
         internal bool HostShoot()
         {
-            if (!SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop()) return false;
+            if (!SemiFunc.RunIsLevel() && !SemiFunc.RunIsShop() && !SemiFunc.RunIsArena()) return false;
             if (!grab || !grab.grabbed) return false;                // vanilla misfires a dropped gun: not this one
-            int cost = Mathf.Max(0, Plugin.MagicBulletCost.Value);
+            int cost = Cost;
             int money = SemiFunc.StatGetRunCurrency();
             var shooter = grab ? grab.lastPlayerGrabbing : null;
             if (money < cost)
@@ -274,7 +277,7 @@ namespace LobCorpItems
             var dir = to - from; if (dir.sqrMagnitude < 1e-4f) dir = transform.forward;
             Circle.Open(from, dir.normalized, shot == Cycle ? 1.5f : 1.1f);
             StartCoroutine(Shot(shot, from, to, vol));
-            MoneyShown.Spent(Mathf.Max(0, Plugin.MagicBulletCost.Value));
+            if (Cost > 0) MoneyShown.Spent(Cost);
         }
 
         /// <summary>A second after the circle opens, the bullet leaves it.</summary>

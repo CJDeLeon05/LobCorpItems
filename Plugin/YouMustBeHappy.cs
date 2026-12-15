@@ -7,10 +7,10 @@ namespace LobCorpItems
 {
     /// <summary>
     /// T-09-94, You Must Be Happy: a booth with a screen on top that says YES or NO. Loot. Step inside and it starts:
-    /// the word flips, faster and faster. Press [E] (or step out) to stop it. The longer you stayed, the more it gives
+    /// the word flips, faster and faster. Press [E] (or step out) to stop it: it gives
     /// you one real upgrade on YES (health, stamina, strength or speed, the shop's own), or takes one on NO. Each use
-    /// costs it a fifth of its value. Too happy: use it too often in one level (TooHappyAt, 3) and the next level
-    /// takes you; the sixth time in a level, it bursts you (Lob Corp).
+    /// costs it a fifth of its value. Too happy: use it too often in one level (TooHappyAt, 3) and it says so; the next
+    /// time that level, it bursts you (Lob Corp does it on the sixth).
     /// The one inside times it on their own screen (so what they see is what they get); the host counts the uses and
     /// picks the upgrade; every game then applies it the way the shop's upgrades do.
     /// </summary>
@@ -28,6 +28,8 @@ namespace LobCorpItems
         static readonly Vector3 ScreenAt = new Vector3(-0.008f, 2.042f, -0.596f);
         const float ScreenW = 0.327f, ScreenH = 0.173f, ScreenTilt = 18f;
         const float MaxSeconds = 30f;           // Lob Corp counts no more than this
+        const float FirstGap = 0.4f, GapStep = 0.04f, LeastGap = 0.04f;     // seconds between flips: the first, less each time, down to
+        const float StopAfter = 1f;             // it can't be stopped sooner than this
 
         internal static void BuildAndRegister()
         {
@@ -127,16 +129,17 @@ namespace LobCorpItems
         bool Running => runStart >= 0f;
         float Elapsed => Running ? Mathf.Min(Time.time - runStart, MaxSeconds) : 0f;
 
-        /// <summary>Lob Corp's flips: the first after a second, each one 0.04 s sooner than the last, never under 0.04 s.
-        /// Returns how many have happened after t seconds.</summary>
+        /// <summary>Lob Corp's flips, each one 0.04 s sooner than the last, never under 0.04 s. Lob Corp's first comes after a
+        /// second, but there the reward grows the longer you stay, so nobody stops while it's slow. Ours is one upgrade
+        /// whenever you stop, so it starts near where Lob Corp's gets hard. Returns how many have happened after t seconds.</summary>
         static int Flips(float t)
         {
-            int n = 0; float at = 0f, gap = 1f;
+            int n = 0; float at = 0f, gap = FirstGap;
             while (true)
             {
                 at += gap;
                 if (at > t) return n;
-                n++; gap = Mathf.Max(0.04f, gap - 0.04f);
+                n++; gap = Mathf.Max(LeastGap, gap - GapStep);
             }
         }
 
@@ -171,7 +174,7 @@ namespace LobCorpItems
                 }
                 if (!occupant || occupant.deadSet) { if (SemiFunc.IsMasterClientOrSingleplayer()) busy = false; StopShowing(); return; }
                 // the one inside: stop it with [E], or by stepping out
-                if (occupant == me && level)
+                if (occupant == me && level && Elapsed >= StopAfter)
                 {
                     if (ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
                     if (SemiFunc.InputDown(InputKey.Interact) || !MeInside(me)) Stop(me);
@@ -217,6 +220,9 @@ namespace LobCorpItems
 
         // ------------------------------------------------------------------ the host
 
+        /// <summary>Uses a player gets in a level; the one after bursts them. With TooHappyAt off, Lob Corp's: the sixth.</summary>
+        static int MostUses => Plugin.HappyDoomUses.Value > 0 ? Plugin.HappyDoomUses.Value : 5;
+
         static void NewLevel()
         {
             if (usesIn == LevelGenerator.Instance) return;
@@ -233,10 +239,10 @@ namespace LobCorpItems
             NewLevel();
             int n = uses.TryGetValue(id, out var u) ? u + 1 : 1;
             uses[id] = n;
-            if (n >= 6)
+            if (n > MostUses)
             {
-                // Lob Corp: the sixth time in a day, it bursts you
-                Plugin.Log.LogInfo($"{DisplayName}: {p.name}'s sixth use this level; it bursts them.");
+                // they were told they're too happy: this one bursts them
+                Plugin.Log.LogInfo($"{DisplayName}: {p.name}'s use {n} this level; it bursts them.");
                 if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(BurstRPC), RpcTarget.All, who);
                 else BurstRPC(who);
                 return;
@@ -270,8 +276,8 @@ namespace LobCorpItems
                 valuable.dollarValueOriginal = v; valuable.dollarValueCurrent = v;
                 if (SemiFunc.IsMultiplayer()) valuable.photonView.RPC("DollarValueSetRPC", RpcTarget.Others, v);
             }
-            // too happy: used too often this level, the next one takes them
-            bool doom = Plugin.HappyDoomUses.Value > 0 && id != null && uses.TryGetValue(id, out var used) && used >= Plugin.HappyDoomUses.Value;
+            // too happy: that was the last one they get this level, the next bursts them
+            bool doom = uses.TryGetValue(id ?? who.ToString(), out var used) && used >= MostUses;
             if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(ResultRPC), RpcTarget.All, who, t, yes, stat, doom);
             else ResultRPC(who, t, yes, stat, doom);
         }
@@ -312,9 +318,8 @@ namespace LobCorpItems
                 }
             }
             if (p.isLocal)
-                Tell.Local(stat < 0 ? (yes ? "It made no difference." : "You are not happy, but you had no upgrades for it to take.")
-                         : yes ? $"You are happy. {StatName[stat]} +1." : $"You are not happy. {StatName[stat]} -1.", 5f);
-            if (p.isLocal && doom) { Doom.Mark(); Tell.Local("Too happy.", 5f); Plugin.Log.LogInfo($"{DisplayName}: too happy; the next level takes them."); }
+                Tell.Local((stat < 0 ? (yes ? "It made no difference." : "You are not happy, but you had no upgrades for it to take.")
+                         : yes ? $"You are happy. {StatName[stat]} +1." : $"You are not happy. {StatName[stat]} -1.") + (doom ? " Too happy." : ""), 5f);
         }
 
         IEnumerator Dim(float after)
@@ -362,42 +367,6 @@ namespace LobCorpItems
             if (viewId < 0) return null;
             var v = PhotonView.Find(viewId);
             return v ? v.GetComponent<PlayerAvatar>() : null;
-        }
-
-        /// <summary>My own game: too happy, and a few seconds into the next level, gone.</summary>
-        class Doom : MonoBehaviour
-        {
-            static Doom instance;
-            static Object markedIn;
-            static float at = -1f;
-
-            internal static void Mark()
-            {
-                if (!instance)
-                {
-                    var go = new GameObject("LobCorpItems Too Happy"); Object.DontDestroyOnLoad(go);
-                    go.hideFlags = HideFlags.HideAndDontSave;
-                    instance = go.AddComponent<Doom>();
-                }
-                markedIn = LevelGenerator.Instance;
-            }
-
-            void Update()
-            {
-                var lg = LevelGenerator.Instance;
-                if (markedIn != null && lg && lg != markedIn && lg.Generated && SemiFunc.RunIsLevel()) { markedIn = null; at = Time.time + 5f; }
-                if (at > 0f && Time.time >= at)
-                {
-                    at = -1f;
-                    var me = PlayerAvatar.instance;
-                    if (me && !me.deadSet && !me.isDisabled && SemiFunc.RunIsLevel())
-                    {
-                        Tell.Local("You were too happy.", 5f);
-                        Plugin.Log.LogInfo($"{DisplayName}: too happy last level; it takes them now.");
-                        me.PlayerDeath(-1);
-                    }
-                }
-            }
         }
 
         static readonly string[] StatName = { "Health", "Stamina", "Strength", "Speed" };
