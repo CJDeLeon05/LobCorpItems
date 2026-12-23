@@ -78,7 +78,7 @@ namespace LobCorpItems
             if (swing) swing.localPosition = new Vector3(0f, b.max.y * 0.85f, 0f);
             Loot.FrameIcon(go, b);
 
-            // hits: its damage. Plain hits cost charge as the sword's do (many a charge); Great Split costs a share
+            // hits: its damage. A charge is nine plain hits; Great Split costs a share
             var melee = go.GetComponent<ItemMelee>();
             if (melee)
             {
@@ -86,6 +86,7 @@ namespace LobCorpItems
                 // Ours is in front (+Z) and there's only one: told so, it's edge-down when drawn or raised, not flat
                 melee.symmetricalSides = false;
                 melee.hittingSideAngle = -90f;
+                melee.durabilityDrainOnEnemiesAndPVP = 100f / Hits + 0.01f;      // a touch over, so the last one empties it
             }
             var battery = go.GetComponent<ItemBattery>();
             if (battery) battery.batteryBars = Loot.HitBars(melee);    // a bar a plain hit (up to 10 bars)
@@ -109,6 +110,8 @@ namespace LobCorpItems
                 throw new System.Exception("REPOLib refused to register it (see REPOLib errors above).");
             Plugin.Log.LogInfo($"{DisplayName}: {Plugin.MimicryDamage.Value} a hit, {(melee ? melee.durabilityDrainOnEnemiesAndPVP : 0f):0.#}% charge a hit, Great Split {SplitCost:0.#}%, ${value.valueMin * 4f / 1000f:0.#}-{value.valueMax * 4f / 1000f:0.#}K in the shop (the sword's x{Plugin.MimicryPrice.Value}).");
         }
+
+        const int Hits = 9;                        // plain hits a full charge lasts
 
         PhysGrabObject grab;
         PhotonView view;
@@ -140,7 +143,7 @@ namespace LobCorpItems
             if (!grab) return;
             // "Hello?" when someone takes hold of it (out of an inventory too)
             bool now = grab.playerGrabbing != null && grab.playerGrabbing.Count > 0;
-            if (now && !held && Time.time - lastHello > 2f && SemiFunc.RunIsLevel())
+            if (now && !held && Time.time - lastHello > 2f && Loot.InPlay)
             {
                 lastHello = Time.time;
                 Assets.Play(Assets.LoadSound(Hello), transform, Plugin.MimicryVolume.Value * 0.8f, 12f);
@@ -149,7 +152,7 @@ namespace LobCorpItems
 
             if (!grab.grabbedLocal) return;
             if (ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
-            if (busy || !SemiFunc.InputDown(InputKey.Interact) || !SemiFunc.RunIsLevel()) return;
+            if (busy || !SemiFunc.InputDown(InputKey.Interact) || !Loot.InPlay) return;
             if (!CanSplit) return;
             // who I can see, now: they're the ones it cuts (and the ones who see it coming)
             var me = PlayerAvatar.instance;
@@ -196,6 +199,7 @@ namespace LobCorpItems
         public void AskRPC(int user, int[] players, int[] enemies)
         {
             if (!IsHost || busy || !CanSplit) return;
+            SemiFunc.PlayerShopKeeperShotGunHost(PlayerFrom(user));      // the shopkeeper minds it like a gunshot
             if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(SplitRPC), RpcTarget.All, user, players, enemies);
             else SplitRPC(user, players, enemies);
         }
@@ -413,7 +417,7 @@ namespace LobCorpItems
                 float W() => ((RectTransform)transform).rect.width;
                 for (float t = 0f; t < End + Fade; t += Time.unscaledDeltaTime)
                 {
-                    if (!SemiFunc.RunIsLevel()) break;
+                    if (!Loot.InPlay) break;
                     float fadeOut = t > End ? 1f - (t - End) / Fade : 1f;
                     float into = Mathf.Clamp01(t / 0.12f);
                     A(back, 0.88f * into * fadeOut, Color.black);

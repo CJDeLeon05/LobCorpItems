@@ -10,7 +10,7 @@ namespace LobCorpItems
     {
         public const string Guid = "bigbootyteam.lobcorpitems";
         public const string Name = "LobCorpItems";
-        public const string Version = "0.15.1";   // keep in sync with manifest.json
+        public const string Version = "0.15.2";   // keep in sync with manifest.json
 
         internal static ManualLogSource Log;
 
@@ -209,7 +209,7 @@ namespace LobCorpItems
             MaidenSpawns = Config.Bind(wc, "SpawnsInLevels", true, "Levels can place it like any other valuable. Takes effect after a restart.");
             MaidenValueMin = Config.Bind(wc, "ValueMin", 1500, "Lowest value. Takes effect after a restart.");
             MaidenValueMax = Config.Bind(wc, "ValueMax", 3000, "Highest value. Takes effect after a restart.");
-            MaidenValuePerTick = Config.Bind(wc, "ValuePercentPerTurn", 2f, "How much more it's worth, in percent, each time its screws turn on someone inside.");
+            MaidenValuePerTick = Config.Bind(wc, "ValuePercentPerTurn", 3.53f, "How much more it's worth, in percent, each time its screws turn on someone inside. Only a player's first 100 health counts: at 3.53, a whole player doubles it.");
             MaidenDamage = Config.Bind(wc, "DamagePerTurn", 5, new ConfigDescription("Damage each turn of its screws does; the same every turn, the turns just come faster. At 5, a player with 100 health lasts 20 turns, about 19 seconds.", new AcceptableValueRange<int>(1, 100)));
             MaidenVolume = Config.Bind(wc, "Volume", 1f, new ConfigDescription("Loudness of its sounds.", new AcceptableValueRange<float>(0f, 2f)));
 
@@ -244,7 +244,7 @@ namespace LobCorpItems
             try { harmony.PatchAll(typeof(ArenaItems)); }
             catch (System.Exception e) { Log.LogError("The arena hook couldn't attach to the game (an update may have changed it): " + e.Message); }
             const string mi = "Mimicry";
-            MimicrySplitCost = Config.Bind(mi, "GreatSplitCost", 0.33f, new ConfigDescription("Share of a full charge Great Split: Horizontal uses (0.33: three a charge). Plain hits cost charge as the sword's do.", new AcceptableValueRange<float>(0.05f, 1f)));
+            MimicrySplitCost = Config.Bind(mi, "GreatSplitCost", 0.33f, new ConfigDescription("Share of a full charge Great Split: Horizontal uses (0.33: three a charge). A plain hit uses a ninth.", new AcceptableValueRange<float>(0.05f, 1f)));
             MimicryDamage = Config.Bind(mi, "HitDamage", 150, new ConfigDescription("Damage of a plain hit on a monster. Takes effect after a restart.", new AcceptableValueRange<int>(0, 10000)));
             MimicrySplitDamage = Config.Bind(mi, "GreatSplitDamage", 250, new ConfigDescription("Great Split: Horizontal: damage to every monster and player the wielder can see.", new AcceptableValueRange<int>(0, 10000)));
             MimicrySplitRange = Config.Bind(mi, "GreatSplitRange", 25f, new ConfigDescription("Great Split: Horizontal: how far away (metres) it still reaches someone in sight.", new AcceptableValueRange<float>(1f, 200f)));

@@ -10,6 +10,9 @@ namespace LobCorpItems
         internal static readonly string[] Small = { "Valuables/02 Small/Valuable Wizard Love Potion", "Valuables/02 Small/Valuable Museum Car" };
         internal static readonly string[] Big = { "Valuables/04 Big/Valuable Manor Television", "Valuables/04 Big/Valuable Museum Boombox" };
 
+        /// <summary>Where weapons work: levels, the shop and the arena.</summary>
+        internal static bool InPlay => SemiFunc.RunIsLevel() || SemiFunc.RunIsShop() || SemiFunc.RunIsArena();
+
         const int MaxBars = 10;          // past this the gauge's bars are too thin to see: a bar is then a few hits
         /// <summary>A melee weapon's charge gauge as one bar a hit (how many hits a full charge lasts), at most MaxBars.</summary>
         internal static int HitBars(ItemMelee melee)

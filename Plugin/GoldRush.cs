@@ -133,7 +133,7 @@ namespace LobCorpItems
             if (rushingMine && grab && PhysGrabber.instance) PhysGrabber.instance.OverrideGrab(grab, 0.2f);
             if (!grab || !grab.grabbedLocal) return;
             if (ItemInfoUI.instance && Tell.ShowingNow == null) ItemInfoUI.instance.ItemInfoText(null, Hint);
-            if (busy || !SemiFunc.InputDown(InputKey.Interact) || !SemiFunc.RunIsLevel() || !CanRush) return;
+            if (busy || !SemiFunc.InputDown(InputKey.Interact) || !Loot.InPlay || !CanRush) return;
             var me = PlayerAvatar.instance; var cam = Camera.main;
             if (!me || !cam || !me.photonView) return;
             var fwd = Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up);
@@ -149,6 +149,7 @@ namespace LobCorpItems
         {
             if (!IsHost || busy || !CanRush) return;
             if (!PickExit(from, out var exit, out var exitDir)) { Plugin.Log.LogDebug($"{DisplayName}: nowhere to come out."); return; }
+            SemiFunc.PlayerShopKeeperShotGunHost(PlayerFrom(user));      // the shopkeeper minds it like a gunshot
             if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(GoRPC), RpcTarget.All, user, from, fwd, exit, exitDir);
             else GoRPC(user, from, fwd, exit, exitDir);
         }
@@ -157,6 +158,7 @@ namespace LobCorpItems
         static bool PickExit(Vector3 from, out Vector3 pos, out Vector3 dir)
         {
             pos = Vector3.zero; dir = Vector3.forward;
+            if (!SemiFunc.RunIsLevel()) return PickNearby(from, out pos, out dir);
             var points = LevelGenerator.Instance ? LevelGenerator.Instance.LevelPathPoints : null;
             if (points == null || points.Count == 0) return false;
             int mask = LayerMask.GetMask("Default");
@@ -182,6 +184,39 @@ namespace LobCorpItems
                         { pos = p; dir = d; return true; }
                 }
             return false;
+        }
+
+        /// <summary>The shop and the arena are one place, without a level's corridors: somewhere in sight of here with a
+        /// floor under it (the arena's drop away), facing a way with room and floor to charge.</summary>
+        static bool PickNearby(Vector3 from, out Vector3 pos, out Vector3 dir)
+        {
+            pos = from; dir = Vector3.forward;
+            int mask = LayerMask.GetMask("Default");
+            var eye = from + Vector3.up * 1f;
+            for (int tries = 0; tries < 200; tries++)
+            {
+                float least = tries < 120 ? 5f : 2f;             // a cramped shop: nearer will do
+                var way = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                float far = Random.Range(least, 14f);
+                if (Physics.Raycast(eye, way, far + 0.6f, mask, QueryTriggerInteraction.Ignore)) continue;
+                if (!Floor(from + way * far, out var p)) continue;
+                if (Physics.CheckCapsule(p + Vector3.up * 0.6f, p + Vector3.up * 1.5f, 0.4f, mask, QueryTriggerInteraction.Ignore)) continue;
+                for (int k = 0; k < 8; k++)
+                {
+                    var d = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
+                    if (Physics.Raycast(p + Vector3.up * 1f, d, 2.5f, mask, QueryTriggerInteraction.Ignore) || !Floor(p + d * 2f, out _)) continue;
+                    pos = p; dir = d; return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>The floor at a spot, if there's one about level with it.</summary>
+        static bool Floor(Vector3 at, out Vector3 floor)
+        {
+            bool hit = Physics.Raycast(at + Vector3.up * 1f, Vector3.down, out var h, 2f, LayerMask.GetMask("Default"), QueryTriggerInteraction.Ignore);
+            floor = hit ? h.point : at;
+            return hit;
         }
 
         [PunRPC]
@@ -225,6 +260,10 @@ namespace LobCorpItems
             float dash = ExitDash;
             if (Physics.Raycast(exit + Vector3.up * 0.9f, exitDir, out var wall, ExitDash, LayerMask.GetMask("Default"), QueryTriggerInteraction.Ignore))
                 dash = Mathf.Max(0.5f, wall.distance - 0.6f);
+            // no charging off the arena's edges
+            if (!SemiFunc.RunIsLevel())
+                for (float d = 0.5f; d <= dash + 0.5f; d += 0.5f)
+                    if (!Floor(exit + exitDir * d, out _)) { dash = Mathf.Max(0.5f, d - 1f); break; }
             if (pc)
             {
                 pc.MoveForce(exitDir, ExitSpeed, dash / ExitSpeed);

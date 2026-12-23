@@ -117,7 +117,7 @@ namespace LobCorpItems
         /// <summary>The host: in place of the handgun's own shot (ItemGun.Shoot). False is a dry fire.</summary>
         internal bool HostShoot()
         {
-            if (!SemiFunc.RunIsLevel()) return false;                  // no free healing in the shop
+            if (!Loot.InPlay) return false;
             if (!grab || !grab.grabbed) return false;                // vanilla misfires a dropped gun: not this one
             if (battery && battery.batteryLifeInt <= 0) return false;
             if (battery && gun)
@@ -133,6 +133,7 @@ namespace LobCorpItems
             if (SemiFunc.IsMultiplayer() && view) view.RPC(nameof(BoltRPC), RpcTarget.All, muzzle.position, muzzle.forward, colour, shooterId);
             else BoltRPC(muzzle.position, muzzle.forward, colour, shooterId);
             if (EnemyDirector.instance) EnemyDirector.instance.SetInvestigate(transform.position, 12f);
+            if (SemiFunc.RunIsShop() && shooter) SemiFunc.PlayerShopKeeperShotGunHost(shooter);      // as any gun does
             Traverse.Create(gun).Method("StateSet", ItemGun.State.Reloading).GetValue();
             return true;
         }
@@ -272,7 +273,8 @@ namespace LobCorpItems
                     return t > -radius && t < len + radius && (p - (from + dir * Mathf.Clamp(t, 0f, len))).sqrMagnitude < radius * radius;
                 }
                 bool pale = colour == 3;
-                if (deal) foreach (var p in SemiFunc.PlayerGetList())
+                // outside a level it heals nobody: no free healing off the shop's shelf
+                if (deal && SemiFunc.RunIsLevel()) foreach (var p in SemiFunc.PlayerGetList())
                 {
                     if (!p || p == shooter || p.isDisabled || p.deadSet || !p.playerHealth || healed.Contains(p)) continue;
                     if (Near(p.transform.position + Vector3.up * 1.0f, HealRadius, out _) || Near(p.transform.position + Vector3.up * 0.4f, HealRadius, out _))

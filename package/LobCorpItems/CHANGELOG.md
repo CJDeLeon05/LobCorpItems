@@ -1,3 +1,9 @@
+- **0.15.2**
+    - Mimicry: a full charge lasts 9 hits (was 40).
+    - Mimicry: Great Split: Horizontal and its "Hello?" now work in the shop and the arena.
+    - Gold Rush: its portal now works in the shop and the arena.
+    - In the Name of Love and Hate: it now fires in the shop, but doesn't heal there.
+    - We Can Change Anything: eating a whole player now doubles its value (was about 1.5 times).
 - **0.15.1**
     - The shop weapons now turn up in the arena after a team wipe (all but In the Name of Love and Hate, which heals players). Magic Bullet's shots are free there.
     - Gold Rush: its punches now land, for 100 damage. The portal uses a third of the gauge.

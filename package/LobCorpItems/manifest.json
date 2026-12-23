@@ -1,6 +1,6 @@
 {
     "name": "LobCorpItems",
-    "version_number": "0.15.1",
+    "version_number": "0.15.2",
     "website_url": "",
     "description": "Adds Lobotomy Corporation abnormalities and E.G.O. weapons for R.E.P.O.: 13 in the shop, 10 to find in levels.",
     "dependencies": [

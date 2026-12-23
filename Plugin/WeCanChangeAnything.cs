@@ -132,7 +132,8 @@ namespace LobCorpItems
             if (Time.time < nextTick) return;
             int n = ticks + 1;
             nextTick = Time.time + Mathf.Max(0.1f, 2f - 0.1f * n);
-            if (valuable)
+            // a player's first 100 health is what counts: at the defaults that's 20 turns, twice the value
+            if (valuable && (n - 1) * Mathf.Max(1, Plugin.MaidenDamage.Value) < 100)
             {
                 float v = valuable.dollarValueCurrent * (1f + Plugin.MaidenValuePerTick.Value / 100f);
                 valuable.dollarValueOriginal = v; valuable.dollarValueCurrent = v;
